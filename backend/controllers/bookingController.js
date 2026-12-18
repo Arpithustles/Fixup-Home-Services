@@ -1,4 +1,6 @@
 const db = require('../config/db');
+const { findNearbyProviders } = require('../services/providerSearch');
+const emailService = require('../services/emailService');
 
 exports.getAllBookings = (req, res) => {
   try {
@@ -9,21 +11,32 @@ exports.getAllBookings = (req, res) => {
   }
 };
 
-exports.createBooking = (req, res) => {
+exports.createBooking = async (req, res) => {
   try {
-    const { customerName, customerPhone, customerAddress, serviceId, serviceName, category, date, timeSlot, isEmergency, totalAmount, notes } = req.body;
+    const { customerName, customerEmail, customerPhone, customerAddress, serviceId, serviceName, category, date, timeSlot, isEmergency, totalAmount, notes, latitude, longitude, radiusKm } = req.body;
 
     if (!customerName || !customerPhone || !customerAddress || !serviceName) {
       return res.status(400).json({ success: false, error: 'Customer contact, address, and service details are required.' });
     }
 
     // Auto match available online provider if not supplied
-    const matchedPro = db.getProviders().find(
-      p => p.serviceCategory.toLowerCase() === (category || '').toLowerCase() && p.status === 'online' && p.kycStatus === 'verified'
-    );
+    const hasCoordinates = Number.isFinite(Number(latitude)) && Number.isFinite(Number(longitude));
+    const matches = hasCoordinates
+      ? findNearbyProviders(db.getProviders(), {
+        latitude: Number(latitude),
+        longitude: Number(longitude),
+        category: String(category || ''),
+        radiusKm: [2, 5, 10].includes(Number(radiusKm)) ? Number(radiusKm) : 5
+      })
+      : db.getProviders().filter(provider =>
+        provider.serviceCategory.toLowerCase() === String(category || '').toLowerCase() &&
+        provider.status === 'online' && provider.kycStatus === 'verified'
+      );
+    const matchedPro = matches[0];
 
     const booking = db.createBooking({
       customerName,
+      customerEmail: customerEmail || '',
       customerPhone,
       customerAddress,
       serviceId,
@@ -35,10 +48,27 @@ exports.createBooking = (req, res) => {
       totalAmount: Number(totalAmount) || 499,
       notes: notes || '',
       providerId: matchedPro ? matchedPro.id : null,
-      providerName: matchedPro ? matchedPro.name : 'Matching Soon'
+      providerName: matchedPro ? matchedPro.name : 'Matching Soon',
+      providerPhone: matchedPro ? matchedPro.phone : '',
+      providerEmail: matchedPro ? matchedPro.email : '',
+      providerLatitude: matchedPro ? matchedPro.latitude : null,
+      providerLongitude: matchedPro ? matchedPro.longitude : null,
+      latitude: hasCoordinates ? Number(latitude) : null,
+      longitude: hasCoordinates ? Number(longitude) : null,
+      radiusKm: Number(radiusKm) || 5
     });
 
-    res.status(201).json({ success: true, data: booking });
+    let emailNotification = { status: 'not_requested' };
+    if (customerEmail) {
+      try {
+        await emailService.sendBookingConfirmation(customerEmail, booking);
+        emailNotification = { status: 'sent' };
+      } catch (error) {
+        console.error('Booking confirmation email failed:', error.message);
+        emailNotification = { status: 'failed', message: 'Booking created, but the confirmation email could not be sent.' };
+      }
+    }
+    return res.status(201).json({ success: true, data: booking, emailNotification });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -69,5 +99,17 @@ exports.assignProvider = (req, res) => {
     res.status(200).json({ success: true, data: updated });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+exports.submitReview = (req, res) => {
+  try {
+    const review = db.addReview(req.params.id, req.body || {});
+    if (!review) {
+      return res.status(400).json({ success: false, error: 'Booking must be completed and unrated, with a 1–5 star rating.' });
+    }
+    return res.status(201).json({ success: true, data: review });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
   }
 };

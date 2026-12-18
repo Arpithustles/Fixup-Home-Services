@@ -13,6 +13,14 @@
   }
 
   const prefix = getPrefix();
+  const escapeHtml = value => String(value == null ? '' : value)
+    .replace(/[&<>"']/g, character => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    })[character]);
 
   window.initCustomerDashboard = function () {
     // Role check
@@ -50,7 +58,8 @@
     const active = bookings.filter(b => b.status !== 'completed' && b.status !== 'cancelled');
     const completed = bookings.filter(b => b.status === 'completed');
     const cancelled = bookings.filter(b => b.status === 'cancelled');
-    const spending = completed.reduce((sum, b) => sum + (Number(b.totalAmount) || 0), 0);
+    const paidCompleted = completed.filter(b => ['paid', 'demo_paid'].includes(b.paymentStatus));
+    const spending = paidCompleted.reduce((sum, b) => sum + (Number(b.totalAmount) || 0), 0);
 
     const elTotal = document.getElementById('statTotalBookings');
     const elActive = document.getElementById('statActiveBookings');
@@ -144,8 +153,10 @@
                 <i class="fa-solid fa-user-shield"></i>
               </div>
               <div>
-                <div style="font-weight: 800; font-size: 0.95rem;">${b.providerName}</div>
+                <div style="font-weight: 800; font-size: 0.95rem;">${escapeHtml(b.providerName)}</div>
                 <div style="font-size: 0.8rem; color: var(--text-muted);">Assigned Verified Professional</div>
+                ${b.providerPhone ? `<a href="tel:${escapeHtml(b.providerPhone)}" style="font-size:.82rem;margin-right:12px;">${escapeHtml(b.providerPhone)}</a>` : ''}
+                ${b.providerEmail ? `<a href="mailto:${escapeHtml(b.providerEmail)}" style="font-size:.82rem;">${escapeHtml(b.providerEmail)}</a>` : ''}
               </div>
             </div>
             <div style="font-size: 0.88rem; font-weight: 700; color: var(--text-secondary);">
@@ -179,8 +190,11 @@
             Serviced by: <strong>${b.providerName}</strong> on ${b.date}
           </p>
         </div>
-        <div style="display: flex; align-items: center; gap: 16px;">
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
           <div style="font-size: 1.25rem; font-weight: 900; color: var(--text-primary);">₹${b.totalAmount}</div>
+          ${['paid', 'demo_paid'].includes(b.paymentStatus)
+            ? '<span class="badge-fixup badge-success">Paid</span>'
+            : `<a class="btn-fixup btn-primary-fixup btn-sm" href="${prefix}frontend/customer/payment.html?bookingId=${encodeURIComponent(b.id)}">Pay now</a>`}
           <button class="btn-fixup btn-secondary-fixup btn-sm" onclick="window.FixupToast.show('Service Rebooked', 'Redirecting to booking confirmation...', 'info'); setTimeout(() => { window.location.href='${prefix}frontend/pages/request-service.html'; }, 800);">
             <i class="fa-solid fa-arrow-rotate-right"></i> Rebook
           </button>

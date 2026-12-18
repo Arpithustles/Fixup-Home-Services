@@ -87,11 +87,41 @@
     </div>
   </div>
 
+  <div id="reviewModal" role="dialog" aria-modal="true" aria-labelledby="reviewModalTitle" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.65);z-index:2100;align-items:center;justify-content:center;padding:20px;">
+    <form id="reviewForm" class="card-fixup" style="max-width:480px;width:100%;">
+      <h2 id="reviewModalTitle" style="font-size:1.35rem;font-weight:900;margin-bottom:14px;">Rate your completed service</h2>
+      <input type="hidden" id="reviewBookingId">
+      <label class="form-label" for="reviewRating">Your rating</label>
+      <select id="reviewRating" class="form-select-fixup" required style="margin-bottom:14px;">
+        <option value="">Choose stars</option>
+        <option value="5">★★★★★ — Excellent</option>
+        <option value="4">★★★★ — Good</option>
+        <option value="3">★★★ — Okay</option>
+        <option value="2">★★ — Poor</option>
+        <option value="1">★ — Very poor</option>
+      </select>
+      <label class="form-label" for="reviewContent">Feedback (optional)</label>
+      <textarea id="reviewContent" class="form-textarea-fixup" rows="3" maxlength="500" placeholder="How was your experience?"></textarea>
+      <div style="display:flex;gap:10px;margin-top:18px;">
+        <button type="button" id="closeReviewModal" class="btn-fixup btn-secondary-fixup" style="flex:1;">Cancel</button>
+        <button type="submit" class="btn-fixup btn-primary-fixup" style="flex:1;">Submit review</button>
+      </div>
+    </form>
+  </div>
+
   <script src="../js/theme.js"></script>
   <script src="../js/store.js"></script>
   <script src="../js/app.js"></script>
   <script>
     let _cancelBookingId = null;
+    const escapeHtml = value => String(value == null ? '' : value)
+      .replace(/[&<>"']/g, character => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      })[character]);
 
     function openCancelModal(bookingId) {
       _cancelBookingId = bookingId;
@@ -127,7 +157,10 @@
       const result = window.FixupStore.cancelBooking(_cancelBookingId, { reason, comments, cancelledBy: 'CUSTOMER' });
       if (result.success) {
         closeCancelModal();
-        window.FixupToast && window.FixupToast.show('Booking Cancelled', `Refund of ₹${result.feeCalc.refund} will be processed within 5–7 business days.`, 'info', 5000);
+        const message = ['paid', 'demo_paid'].includes(result.booking.paymentStatus)
+          ? `Refund of ₹${result.feeCalc.refund} will be processed within 5–7 business days.`
+          : 'No payment was collected, so no refund is due.';
+        window.FixupToast && window.FixupToast.show('Booking Cancelled', message, 'info', 5000);
         render();
       } else {
         window.FixupToast && window.FixupToast.show('Cannot Cancel', result.message, 'danger');
@@ -168,11 +201,13 @@
           // Action block
           let actionBlock = '';
           if (b.status === 'completed') {
-            actionBlock = `
-              <button class="btn-fixup btn-secondary-fixup btn-sm" onclick="window.FixupToast.show('Review Recorded', 'Thank you for rating your technician!', 'success');">
-                <i class="fa-solid fa-star text-warning"></i> Rate &amp; Review
-              </button>
-            `;
+            const paymentAction = ['paid', 'demo_paid'].includes(b.paymentStatus)
+              ? '<span class="badge-fixup badge-success"><i class="fa-solid fa-check"></i> Paid</span>'
+              : `<a class="btn-fixup btn-primary-fixup btn-sm" href="payment.html?bookingId=${encodeURIComponent(b.id)}"><i class="fa-solid fa-credit-card"></i> Pay ₹${Number(b.totalAmount) || 0}</a>`;
+            const reviewAction = b.rating
+              ? `<span class="badge-fixup badge-info"><i class="fa-solid fa-star"></i> Rated ${b.rating}/5</span>`
+              : `<button class="btn-fixup btn-secondary-fixup btn-sm" data-review-booking="${b.id}"><i class="fa-solid fa-star text-warning"></i> Rate &amp; Review</button>`;
+            actionBlock = `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">${paymentAction}${reviewAction}</div>`;
           } else if (b.status === 'cancelled') {
             const cd = b.cancellationDetails || {};
             actionBlock = `
@@ -196,9 +231,9 @@
               <div>
                 <span class="badge-fixup badge-primary">${b.id}</span>
                 ${b.isEmergency ? '<span class="badge-fixup badge-danger"><i class="fa-solid fa-bolt"></i> Emergency Rush</span>' : ''}
-                <h3 style="font-size: 1.3rem; font-weight: 800; margin-top: 6px;">${b.serviceName}</h3>
+                <h3 style="font-size: 1.3rem; font-weight: 800; margin-top: 6px;">${escapeHtml(b.serviceName)}</h3>
                 <p style="color: var(--text-muted); font-size: 0.88rem; margin: 4px 0 0 0;">
-                  <i class="fa-solid fa-location-dot text-danger"></i> ${b.customerAddress}
+                  <i class="fa-solid fa-location-dot text-danger"></i> ${escapeHtml(b.customerAddress)}
                 </p>
               </div>
               <div style="text-align: right;">
@@ -211,10 +246,14 @@
 
             <div style="background: var(--bg-surface-secondary); padding: 12px 16px; border-radius: var(--radius-md); font-size: 0.88rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
               <div>
-                <strong>Assigned Pro:</strong> ${b.providerName} • <strong>Date:</strong> ${b.date} (${b.timeSlot})
+                <strong>Assigned Pro:</strong> ${escapeHtml(b.providerName)} • <strong>Date:</strong> ${escapeHtml(b.date)} (${escapeHtml(b.timeSlot)})
+                ${b.providerPhone ? `<br><a href="tel:${escapeHtml(b.providerPhone)}"><i class="fa-solid fa-phone"></i> ${escapeHtml(b.providerPhone)}</a>` : ''}
+                ${b.providerEmail ? ` · <a href="mailto:${escapeHtml(b.providerEmail)}"><i class="fa-solid fa-envelope"></i> ${escapeHtml(b.providerEmail)}</a>` : ''}
+                ${Number.isFinite(Number(b.providerLatitude)) && Number.isFinite(Number(b.providerLongitude)) ? `<br><a target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/?mlat=${b.providerLatitude}&mlon=${b.providerLongitude}#map=15/${b.providerLatitude}/${b.providerLongitude}"><i class="fa-solid fa-map-location-dot"></i> View provider area</a>` : ''}
               </div>
               <div>
                 ${actionBlock}
+                ${b.paymentReference ? `<div style="font-size:.76rem;color:var(--text-muted);margin-top:5px;">Demo payment · ${escapeHtml((b.paymentMethod || 'demo').toUpperCase())} · ${escapeHtml(b.paymentReference)}</div>` : ''}
               </div>
             </div>
           </div>
@@ -224,6 +263,34 @@
 
       // Expose render globally for confirmCancellation
       window.render = render;
+
+      const reviewModal = document.getElementById('reviewModal');
+      mount.addEventListener('click', event => {
+        const button = event.target.closest('[data-review-booking]');
+        if (!button) return;
+        document.getElementById('reviewBookingId').value = button.dataset.reviewBooking;
+        document.getElementById('reviewRating').value = '';
+        document.getElementById('reviewContent').value = '';
+        reviewModal.style.display = 'flex';
+      });
+      document.getElementById('closeReviewModal').addEventListener('click', () => {
+        reviewModal.style.display = 'none';
+      });
+      document.getElementById('reviewForm').addEventListener('submit', event => {
+        event.preventDefault();
+        const result = window.FixupStore.submitReview(
+          document.getElementById('reviewBookingId').value,
+          document.getElementById('reviewRating').value,
+          document.getElementById('reviewContent').value
+        );
+        if (!result.success) {
+          window.FixupToast.show('Review not submitted', result.message, 'warning');
+          return;
+        }
+        reviewModal.style.display = 'none';
+        window.FixupToast.show('Thank you for your feedback', 'Your rating has been added to the professional’s profile.', 'success');
+        render();
+      });
 
       tabs.forEach(t => {
         t.addEventListener('click', () => {

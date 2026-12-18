@@ -331,7 +331,7 @@
                 <li><a href="${prefix}frontend/pages/provider-register.html">Join Verified Network</a></li>
                 <li><a href="${prefix}frontend/pages/login.html">Provider Sign In</a></li>
                 <li><a href="javascript:void(0)">85% Net Split Guarantee</a></li>
-                <li><a href="javascript:void(0)">Instant Daily UPI Payouts</a></li>
+                <li><a href="javascript:void(0)">UPI payouts after customer payment</a></li>
                 <li><a href="javascript:void(0)">Accidental Work Insurance</a></li>
               </ul>
             </div>

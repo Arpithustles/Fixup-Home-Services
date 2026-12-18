@@ -76,6 +76,14 @@
     document.addEventListener('DOMContentLoaded', () => {
       const mount = document.getElementById('reviewsListMount');
       const reviews = window.FixupStore.data.reviews || [];
+      const escapeHtml = value => String(value == null ? '' : value)
+        .replace(/[&<>"']/g, character => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;'
+        })[character]);
 
       // Combine with extra customer reviews
       const allReviews = [
@@ -114,14 +122,14 @@
             </div>
             <span class="badge-fixup badge-success"><i class="fa-solid fa-shield-check"></i> Verified Hire</span>
           </div>
-          <p class="testimonial-quote">"${r.content}"</p>
+          <p class="testimonial-quote">"${escapeHtml(r.content)}"</p>
           <div class="testimonial-author">
             <div style="width: 44px; height: 44px; border-radius: 50%; background: var(--primary-light); color: var(--primary); display: grid; place-items: center; font-weight: 800; font-size: 1rem;">
-              ${r.authorName[0]}
+              ${escapeHtml(r.authorName[0])}
             </div>
             <div>
-              <strong style="font-size: 0.95rem; color: var(--text-primary); display: block;">${r.authorName}</strong>
-              <span style="font-size: 0.8rem; color: var(--text-muted);">${r.serviceName} • ${r.location}</span>
+              <strong style="font-size: 0.95rem; color: var(--text-primary); display: block;">${escapeHtml(r.authorName)}</strong>
+              <span style="font-size: 0.8rem; color: var(--text-muted);">${escapeHtml(r.serviceName)} • ${escapeHtml(r.location)}</span>
             </div>
           </div>
         </div>

@@ -11,13 +11,15 @@ Fixup is built as a complete commercial-grade web application featuring:
 1. **Light & Dark Theme Engine:** Seamless switching with persistent storage and system preference detection across every page.
 2. **Role-Aware Commercial Navbar:** Sticky navigation with dynamic authentication states for Customers, Service Providers, and Guests.
 3. **Strict Role Exclusivity:** Separate Customer and Provider accounts. One person can register and use only one role per account.
-4. **Email OTP Verification Flow:** 6-digit secure verification code generation with expiration, resend limits, and account activation.
-5. **5-Step Service Provider Registration Wizard:** Personal info, address, trade skills, government KYC documents, and review before OTP verification.
+4. **Email OTP Verification Flow:** Server-issued 6-digit codes with expiration and attempt limits, plus a local demo fallback. SMTP delivers real email when configured; development mode clearly labels and logs demo codes.
+5. **5-Step Service Provider Registration Wizard:** Personal info, address, trade skills, government KYC documents, payout UPI ID, and review before OTP verification.
 6. **Provider Business Dashboard:** 9 overview KPI cards, native HTML5 Canvas earnings analytics, Top 5 Loyal Customers, and a live **15-Day Recurring KYC Countdown Clock**.
-7. **Customer Dashboard:** Real-time 5-step visual tracking timeline (`Placed` ➔ `Assigned` ➔ `Accepted` ➔ `In Progress` ➔ `Completed`), booking history, rebooking, and reviews.
+7. **Customer Dashboard:** Booking status, provider contact details and map links, post-service payment, and customer ratings.
 8. **Dynamic Pricing System:** Transparent breakdown including daytime base rates, **night surcharges (8:00 PM – 6:00 AM)**, 60-minute emergency rush fees, and 5% GST/platform trust fees.
 9. **Dedicated Enterprise Admin Console:** Entirely separate portal (`frontend/admin/login.html`) with KPI telemetry, technician KYC approvals, and live dispatch control.
-10. **Backend REST API & Zero-Dependency Native Server:** Production-ready Express API and standalone zero-dependency native Node.js HTTP server.
+10. **Backend REST API & Native Server:** Express API and standalone native Node.js HTTP server, including radius search, verification-email, review, and hosted sandbox-checkout endpoints.
+11. **Nearby Provider Discovery:** OpenStreetMap/Leaflet map, browser location or draggable map pin, and verified-provider search within 2 km, 5 km, or 10 km.
+12. **Post-Service Mock Razorpay Checkout:** Customers pay only after a provider marks the job complete. The hosted MockGateway sandbox is verified server-side and never charges a real payment method.
 
 ---
 
@@ -67,14 +69,15 @@ Fixup/
 │   ├── customer/
 │   │   ├── dashboard.html               # Customer overview, active bookings & 5-step timeline
 │   │   ├── bookings.html                # Booking management & rating submissions
+│   │   ├── payment.html                 # Payment page for completed service bookings
 │   │   ├── profile.html                 # Personal profile & saved addresses
 │   │   └── settings.html                # Password changes & dispatch notification settings
 │   │
 │   ├── provider/
 │   │   ├── dashboard.html               # 9 KPIs, duty switch, canvas chart & 15-day KYC countdown
-│   │   ├── assigned-jobs.html           # Active jobs with step-by-step execution & payment collect
+│   │   ├── assigned-jobs.html           # Active jobs and service completion status
 │   │   ├── pending-jobs.html            # Incoming job radar leads with 85% pro split & accept/decline
-│   │   ├── earnings.html                # Financial ledger & instant daily UPI payouts
+│   │   ├── earnings.html                # Paid-service ledger & demo UPI payouts
 │   │   ├── service-history.html         # Historical completed jobs & customer feedback
 │   │   └── profile.html                 # Professional trade profile & verified KYC credentials
 │   │
@@ -106,18 +109,18 @@ Fixup/
 
 | Role | Username / Identifier | Password | Access Portal |
 |---|---|---|---|
-| **Customer** | `priya_verma` | `priya123` | [Customer Login](file:///c:/Users/ARPIT/Desktop/Front%20end%20dev/frontend/pages/login.html) |
-| **Customer** | `aman_mehra` | `aman123` | [Customer Login](file:///c:/Users/ARPIT/Desktop/Front%20end%20dev/frontend/pages/login.html) |
-| **Service Provider** | `rajesh_sharma` | `rajesh123` | [Provider Desk](file:///c:/Users/ARPIT/Desktop/Front%20end%20dev/frontend/pages/login.html) |
-| **Service Provider** | `vikram_plumb` | `vikram123` | [Provider Desk](file:///c:/Users/ARPIT/Desktop/Front%20end%20dev/frontend/pages/login.html) |
-| **Administrator** | `admin` | `admin123` | [Admin Console](file:///c:/Users/ARPIT/Desktop/Front%20end%20dev/frontend/admin/login.html) |
+| **Customer** | `priya_verma` | `priya123` | [Customer Login](frontend/pages/login.html) |
+| **Customer** | `aman_mehra` | `aman123` | [Customer Login](frontend/pages/login.html) |
+| **Service Provider** | `rajesh_sharma` | `rajesh123` | [Provider Desk](frontend/pages/login.html) |
+| **Service Provider** | `vikram_plumb` | `vikram123` | [Provider Desk](frontend/pages/login.html) |
+| **Administrator** | `admin` | `admin123` | [Admin Console](frontend/admin/login.html) |
 
 ---
 
 ## ⚡ How to Run the Application
 
-### 1. Direct Browser Usage (Zero Configuration)
-Simply open [index.html](file:///c:/Users/ARPIT/Desktop/Front%20end%20dev/index.html) in any modern web browser or run it with Live Server. All pages, light/dark themes, role guards, and data persist automatically via `FixupStore`.
+### 1. Direct Browser Usage
+Open [index.html](index.html) in a browser or use VS Code Live Server. The browser demo persists accounts and bookings through `FixupStore`. Map tiles require an internet connection; browser location permission is optional. Hosted checkout requires the Express backend and sandbox credentials.
 
 ### 2. Running with Node.js Server
 Open your terminal in `backend/`:
@@ -128,7 +131,9 @@ node server-native.js
 # Option B: Express server (after running npm install)
 node server.js
 ```
-The REST API server will run at `http://localhost:5000`.
+The app and REST API will run at `http://localhost:5000` (the booking page is `/frontend/pages/request-service.html`). Use Node.js 18 or later for the native server's hosted-checkout integration. To send real verification emails, configure SMTP values in `.env` (see [.env.example](.env.example)) and run `npm install` in `backend/`. Without SMTP, non-production mode logs and displays a clearly marked demo OTP; production mode refuses to claim an email was sent without SMTP.
+
+Bookings do not require payment upfront. After a provider marks a service complete, customers can open the payment page from My Bookings and continue to the hosted MockGateway checkout. Configure `RAZORPAY_MOCK_BASE_URL`, `RAZORPAY_MOCK_USERNAME`, `RAZORPAY_MOCK_KEY_SECRET`, and `APP_BASE_URL` in the root `.env` file. Credentials stay on the backend; the server verifies the payment-link status and amount before the browser records payment. This is a sandbox simulation: no real money moves. Provider UPI IDs are collected during registration and used for demo payout accounting only.
 
 ---
 

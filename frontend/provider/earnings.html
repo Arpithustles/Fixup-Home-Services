@@ -21,7 +21,7 @@
         <div>
           <h1 style="font-size: 2.2rem; font-weight: 900;">Earnings, Payouts & Tariffs</h1>
           <p style="color: var(--text-muted); font-size: 0.95rem; margin: 4px 0 0 0;">
-            85% net split credited directly with zero processing deductions.
+            Your 85% provider share is added after the customer completes payment.
           </p>
         </div>
       </div>
@@ -29,14 +29,14 @@
       <!-- Payout Card -->
       <div class="card-fixup" style="background: linear-gradient(135deg, var(--bg-surface) 0%, var(--bg-surface-secondary) 100%); border: 2px solid var(--border-color); padding: 32px; margin-bottom: 36px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 20px;">
         <div>
-          <span class="badge-fixup badge-success">Instant Daily Settlement</span>
+          <span class="badge-fixup badge-info">Demo payout balance</span>
           <h3 style="font-size: 1.6rem; font-weight: 900; margin: 8px 0 4px 0;">Available Payout Balance</h3>
-          <p style="color: var(--text-muted); font-size: 0.9rem; margin: 0;">Verified Bank/UPI: <strong id="proUpiDisplay">rajesh.sharma@okaxis</strong></p>
+          <p style="color: var(--text-muted); font-size: 0.9rem; margin: 0;">Registered UPI ID: <strong id="proUpiDisplay">—</strong></p>
         </div>
         <div style="display: flex; align-items: center; gap: 20px; flex-wrap: wrap;">
           <div style="font-size: 2.4rem; font-weight: 900; color: var(--success);" id="proTodayEarnDisplay">₹1,850</div>
           <button class="btn-fixup btn-primary-fixup btn-lg" id="btnWithdrawNow" style="background: var(--success); border-color: var(--success);">
-            <i class="fa-solid fa-money-bill-transfer"></i> Withdraw via Instant UPI
+            <i class="fa-solid fa-money-bill-transfer"></i> Record demo payout
           </button>
         </div>
       </div>
@@ -82,21 +82,22 @@
       const earnDisplay = document.getElementById('proTodayEarnDisplay');
       const tableMount = document.getElementById('payoutHistoryMount');
 
-      if (upiDisplay) upiDisplay.textContent = pro.payoutDetails?.upiId || 'provider@upi';
-      if (earnDisplay) earnDisplay.textContent = `₹${(pro.earnings?.today || 1850).toLocaleString('en-IN')}`;
+      if (upiDisplay) upiDisplay.textContent = pro.payoutDetails?.upiId || 'Not added';
+      if (earnDisplay) earnDisplay.textContent = `₹${(Number(pro.earnings?.today) || 0).toLocaleString('en-IN')}`;
 
-      // Render completed bookings for this pro
-      const bookings = window.FixupStore.getBookingsForProvider(pro.id).filter(b => b.status === 'completed');
+      // Only customer-paid jobs count as provider earnings.
+      const bookings = window.FixupStore.getBookingsForProvider(pro.id)
+        .filter(b => b.status === 'completed' && ['paid', 'demo_paid'].includes(b.paymentStatus));
       if (tableMount) {
         if (bookings.length === 0) {
-          tableMount.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 24px; color: var(--text-muted);">No completed payouts in current session.</td></tr>';
+          tableMount.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 24px; color: var(--text-muted);">No customer-paid services yet.</td></tr>';
         } else {
           tableMount.innerHTML = bookings.map(b => `
             <tr style="border-bottom: 1px solid var(--border-color);">
               <td style="padding: 14px 16px;"><strong>${b.id}</strong></td>
               <td style="padding: 14px 16px;">${b.serviceName}</td>
               <td style="padding: 14px 16px;">${b.customerName}</td>
-              <td style="padding: 14px 16px;"><span class="badge-fixup badge-success">Settled</span></td>
+              <td style="padding: 14px 16px;"><span class="badge-fixup badge-success">Customer paid</span></td>
               <td style="padding: 14px 16px; text-align: right; font-weight: 800; color: var(--success);">+₹${Math.round(b.totalAmount * 0.85)}</td>
             </tr>
           `).join('');
@@ -104,15 +105,19 @@
       }
 
       document.getElementById('btnWithdrawNow')?.addEventListener('click', () => {
+        if (!pro.payoutDetails?.upiId) {
+          window.FixupToast.show('Payout UPI is missing', 'Your registered UPI ID is required for a payout.', 'warning');
+          return;
+        }
         if (!pro.earnings?.today || pro.earnings.today <= 0) {
-          window.FixupToast.show('Zero Balance', 'No daily earnings currently pending for payout.', 'warning');
+          window.FixupToast.show('No payout balance', 'Provider earnings are added after a customer pays for a completed service.', 'warning');
           return;
         }
         const amt = pro.earnings.today;
         pro.earnings.today = 0;
         window.FixupStore.save();
         if (earnDisplay) earnDisplay.textContent = '₹0';
-        window.FixupToast.show('Instant UPI Payout Complete', `Transferred ₹${amt} to ${pro.payoutDetails?.upiId || 'provider@upi'}`, 'success', 6000);
+        window.FixupToast.show('Demo payout recorded', `₹${amt} recorded for ${pro.payoutDetails.upiId}. No real money was transferred.`, 'success', 6000);
       });
     });
   </script>

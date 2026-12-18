@@ -39,7 +39,6 @@
     setupKycCountdown(pro);
     renderEarningsChart();
     renderAssignedJobs(pro);
-    renderCancelledJobs(pro);
     renderLoyalCustomers(pro);
     renderReviewsSummary(pro);
 
@@ -55,22 +54,25 @@
 
     // Payout button
     document.getElementById('btnRequestPayout')?.addEventListener('click', () => {
+      if (!pro.payoutDetails?.upiId) {
+        window.FixupToast.show('Payout UPI is missing', 'Add a UPI ID to your provider profile before requesting a payout.', 'warning');
+        return;
+      }
       if (!pro.earnings.today || pro.earnings.today <= 0) {
-        window.FixupToast.show('No Payout Balance', 'Complete active jobs to accrue daily earnings.', 'warning');
+        window.FixupToast.show('No payout balance', 'Provider earnings are added after a customer pays for a completed service.', 'warning');
         return;
       }
       const amt = pro.earnings.today;
       pro.earnings.today = 0;
       window.FixupStore.save();
       render9Kpis(pro);
-      window.FixupToast.show('Payout Dispatched Instantly!', `Transferred ₹${amt} to UPI ID: ${pro.payoutDetails?.upiId || 'provider@upi'} with 0% fees.`, 'success', 6000);
+      window.FixupToast.show('Demo payout recorded', `₹${amt} recorded for ${pro.payoutDetails.upiId}. No real money was transferred.`, 'success', 6000);
     });
 
     window.addEventListener('fixup-store-updated', () => {
       const updatedPro = window.FixupStore.getProviderById(session.userId) || pro;
       render9Kpis(updatedPro);
       renderAssignedJobs(updatedPro);
-      renderCancelledJobs(updatedPro);
     });
   };
 
@@ -264,9 +266,9 @@
               </p>
             </div>
             <div style="text-align: right;">
-              <div style="font-size: 0.78rem; color: var(--text-muted); font-weight: 700;">YOUR 85% PAYOUT</div>
+                <div style="font-size: 0.78rem; color: var(--text-muted); font-weight: 700;">EST. PROVIDER SHARE</div>
               <div style="font-size: 1.6rem; font-weight: 900; color: var(--success);">₹${proShare}</div>
-              <span style="font-size: 0.75rem; color: var(--text-muted);">Net Direct Payout</span>
+                <span style="font-size: 0.75rem; color: var(--text-muted);">Added after customer payment</span>
             </div>
           </div>
 
@@ -285,7 +287,7 @@
             </div>
             <div>
               <span style="color: var(--text-muted); font-size: 0.75rem; font-weight: 700; text-transform: uppercase;">Current Status</span>
-              <div><span class="badge-fixup badge-info">${b.status.replace('_', ' ').toUpperCase()}</span></div>
+              <div><span class="badge-fixup ${b.status === 'in_progress' ? 'badge-primary' : 'badge-info'}">${b.status.replace('_', ' ').toUpperCase()}</span></div>
             </div>
           </div>
 
@@ -307,8 +309,8 @@
             ` : ''}
 
             ${b.status === 'in_progress' ? `
-              <button class="btn-fixup btn-emergency btn-sm btn-pro-step" data-id="${b.id}" data-status="completed" data-step="5" style="background: var(--success); border-color: var(--success);">
-                <i class="fa-solid fa-circle-check"></i> 3. Mark Completed & Collect Bill
+              <button class="btn-fixup btn-primary-fixup btn-sm btn-pro-step" data-id="${b.id}" data-status="completed" data-step="5" style="background: var(--success); border-color: var(--success); color: #fff;">
+                <i class="fa-solid fa-circle-check"></i> Service completed / Issue resolved
               </button>
             ` : ''}
           </div>
@@ -323,11 +325,17 @@
         const newStatus = btn.dataset.status;
         const stepNum = Number(btn.dataset.step);
 
-        window.FixupStore.updateBookingStatus(id, newStatus, stepNum);
+        const updatedBooking = window.FixupStore.updateBookingStatus(id, newStatus, stepNum);
+        if (!updatedBooking) {
+          window.FixupToast.show('Job status not updated', 'Refresh the page and check the job status before trying again.', 'danger');
+          renderAssignedJobs(pro);
+          return;
+        }
+
         if (newStatus === 'completed') {
-          window.FixupToast.show('Job Finished & Payout Accrued!', 'Congratulations! 85% net earnings credited to your balance.', 'success', 6000);
+          window.FixupToast.show('Service marked complete', 'The customer can now pay from My Bookings. Earnings are added after payment.', 'success', 5000);
         } else {
-          window.FixupToast.show('Status Broadcasted', `Job is now marked ${newStatus.toUpperCase()}. Customer notified in real-time.`, 'info');
+          window.FixupToast.show('Job updated', 'The booking status has been updated.', 'info');
         }
       });
     });

@@ -23,7 +23,7 @@
             <i class="fa-solid fa-briefcase"></i>
           </div>
           <h1 class="auth-title">Join Fixup Partner Network</h1>
-          <p class="auth-subtitle">Deliver verified home services, earn 85% net split, and receive instant daily UPI payouts</p>
+          <p class="auth-subtitle">Deliver trusted home services, add your payout UPI ID, and track earnings after customer payment</p>
         </div>
 
         <!-- 5-Step Wizard Indicator -->
@@ -139,6 +139,13 @@
             <input type="text" id="proPincode" class="form-control-fixup" placeholder="6-digit pincode" pattern="[0-9]{6}" required>
           </div>
 
+          <div class="form-group">
+            <button type="button" class="btn-fixup btn-secondary-fixup btn-sm" id="setProviderLocation">
+              <i class="fa-solid fa-location-crosshairs"></i> Add my service location
+            </button>
+            <span id="providerLocationStatus" class="form-help">Optional. Your coordinates help nearby customers find you; your exact contact details stay hidden until a booking is assigned.</span>
+          </div>
+
           <div style="display: flex; gap: 12px;">
             <button type="button" class="btn-fixup btn-secondary-fixup btn-lg" id="btnStep2Prev" style="flex: 1;">
               <i class="fa-solid fa-arrow-left"></i> Previous
@@ -232,6 +239,12 @@
             <span class="form-help">Scanned copy or clear smartphone photograph. Protected by SSL encryption.</span>
           </div>
 
+          <div class="form-group">
+            <label class="form-label form-label-required" for="proUpiId">UPI ID for receiving payouts</label>
+            <input type="text" id="proUpiId" class="form-control-fixup" placeholder="name@bank" autocomplete="off" required>
+            <span class="form-help">Collected once during registration. Earnings are added after a customer pays for a completed service.</span>
+          </div>
+
           <div style="background: var(--bg-surface-secondary); padding: 14px 18px; border-radius: var(--radius-md); font-size: 0.85rem; color: var(--text-muted); margin-bottom: 20px;">
             <i class="fa-solid fa-shield-check text-success"></i> <strong>Mandatory 15-Day Recertification:</strong> Fixup runs ongoing identity & police audits every 15 days to guarantee household safety.
           </div>
@@ -273,6 +286,10 @@
             <div class="review-row">
               <span class="review-label">KYC Document:</span>
               <span class="review-val" id="revKyc"></span>
+            </div>
+            <div class="review-row">
+              <span class="review-label">Payout UPI ID:</span>
+              <span class="review-val" id="revPayoutUpi"></span>
             </div>
           </div>
 

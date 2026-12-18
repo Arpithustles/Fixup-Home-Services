@@ -1,7 +1,7 @@
 /**
  * FIXUP BOOKING & DYNAMIC PRICING ENGINE (booking.js)
  * Implements category selection, add-ons, transparent night charges,
- * emergency dispatch, and booking creation.
+ * emergency dispatch, and deferred-payment booking creation.
  */
 
 (function () {
@@ -16,6 +16,14 @@
   }
 
   const prefix = getPrefix();
+  const escapeHtml = value => String(value == null ? '' : value)
+    .replace(/[&<>"']/g, character => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    })[character]);
 
   window.initBookingSystem = function (isEmergencyMode = false) {
     const serviceCategorySelect = document.getElementById('bookCategory');
@@ -24,6 +32,12 @@
     const dateInput = document.getElementById('bookDate');
     const timeSlotSelect = document.getElementById('bookTimeSlot');
     const bookingForm = document.getElementById('serviceBookingForm');
+    const nearbyProvidersList = document.getElementById('nearbyProvidersList');
+    const radiusInputs = document.querySelectorAll('input[name="providerRadius"]');
+    let searchPoint = { latitude: 28.5355, longitude: 77.391 };
+    let map;
+    let searchMarker;
+    let providerMarkers;
 
     // Price Breakdown DOM
     const priceBaseVal = document.getElementById('priceBaseVal');
@@ -56,6 +70,7 @@
 
       renderAddons();
       recalculatePrice();
+      renderNearbyProviders();
     }
 
     function renderAddons() {
@@ -125,6 +140,86 @@
       return calc;
     }
 
+    function selectedRadius() {
+      const selected = document.querySelector('input[name="providerRadius"]:checked');
+      return selected ? Number(selected.value) : 5;
+    }
+
+    function renderNearbyProviders() {
+      const matches = window.FixupStore.getNearbyProviders({
+        category: serviceCategorySelect.value,
+        latitude: searchPoint.latitude,
+        longitude: searchPoint.longitude,
+        radiusKm: selectedRadius()
+      });
+
+      if (nearbyProvidersList) {
+        nearbyProvidersList.innerHTML = matches.length
+          ? matches.map(provider => `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--border-color);border-radius:var(--radius-md);">
+              <span><strong>${escapeHtml(provider.name)}</strong><br><small style="color:var(--text-muted);">${escapeHtml(provider.rating)} ★ · ${escapeHtml(provider.experienceYears)} years' experience</small></span>
+              <span style="font-weight:700;white-space:nowrap;">${provider.distanceKm.toFixed(1)} km</span>
+            </div>
+          `).join('')
+          : `<p style="color:var(--text-muted);font-size:.9rem;">No verified ${serviceCategorySelect.value} professionals within ${selectedRadius()} km. Try a wider radius or move the map pin.</p>`;
+      }
+
+      if (providerMarkers) providerMarkers.clearLayers();
+      if (map && window.L) {
+        matches.forEach(provider => {
+          window.L.marker([provider.latitude, provider.longitude])
+            .bindPopup(`Verified professional · ${provider.distanceKm.toFixed(1)} km away`)
+            .addTo(providerMarkers);
+        });
+      }
+      return matches;
+    }
+
+    function setSearchPoint(latitude, longitude) {
+      searchPoint = { latitude: Number(latitude), longitude: Number(longitude) };
+      if (map && searchMarker) {
+        searchMarker.setLatLng([searchPoint.latitude, searchPoint.longitude]);
+        map.panTo([searchPoint.latitude, searchPoint.longitude]);
+      }
+      renderNearbyProviders();
+    }
+
+    function initializeProviderMap() {
+      if (!window.L || !document.getElementById('providerMap')) {
+        if (nearbyProvidersList) nearbyProvidersList.textContent = 'Map could not be loaded. Nearby providers are still searchable by the selected range.';
+        renderNearbyProviders();
+        return;
+      }
+      map = window.L.map('providerMap').setView([searchPoint.latitude, searchPoint.longitude], 12);
+      window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+      searchMarker = window.L.marker([searchPoint.latitude, searchPoint.longitude], { draggable: true })
+        .addTo(map)
+        .bindPopup('Your service location');
+      providerMarkers = window.L.layerGroup().addTo(map);
+      map.on('click', event => setSearchPoint(event.latlng.lat, event.latlng.lng));
+      searchMarker.on('dragend', event => {
+        const point = event.target.getLatLng();
+        setSearchPoint(point.lat, point.lng);
+      });
+      renderNearbyProviders();
+    }
+
+    document.getElementById('useMyLocation')?.addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        window.FixupToast.show('Location unavailable', 'This browser does not support location access. Select your location by moving the map pin.', 'warning');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        position => setSearchPoint(position.coords.latitude, position.coords.longitude),
+        error => window.FixupToast.show('Could not get location', error.message || 'Allow location access or select a point on the map.', 'warning')
+      );
+    });
+
+    radiusInputs.forEach(input => input.addEventListener('change', renderNearbyProviders));
+
     serviceCategorySelect?.addEventListener('change', populateServices);
     specificServiceSelect?.addEventListener('change', () => {
       renderAddons();
@@ -134,6 +229,7 @@
 
     // Initial load
     populateServices();
+    initializeProviderMap();
 
     // Form Submit
     bookingForm?.addEventListener('submit', (e) => {
@@ -162,10 +258,12 @@
         selectedAddons.push({ name: cb.dataset.name, price: Number(cb.dataset.price) });
       });
 
+      const nearbyProviders = renderNearbyProviders();
       const booking = window.FixupStore.createBooking({
         customerId: session.userId,
         customerName: session.name,
-        customerPhone: session.phone || '+91 98111 22334',
+        customerEmail: session.email,
+        customerPhone: session.phone || '',
         customerAddress: address,
         serviceId: srv.id,
         serviceName: srv.name,
@@ -180,12 +278,18 @@
         emergencyCharge: calc.emergencyCharge,
         addons: selectedAddons,
         taxAndPlatform: calc.taxAndPlatform,
-        totalAmount: calc.total
+        totalAmount: calc.total,
+        latitude: searchPoint.latitude,
+        longitude: searchPoint.longitude,
+        radiusKm: selectedRadius(),
+        nearbyProviderCount: nearbyProviders.length
       });
-
+      const providerContact = booking.providerPhone && booking.providerEmail
+        ? ` Contact ${booking.providerPhone} · ${booking.providerEmail}.`
+        : ' We’ll share the professional’s contact details as soon as one is assigned.';
       window.FixupToast.show(
         isEmergencyMode ? '🚨 Emergency Request Dispatched!' : 'Booking Placed Successfully!',
-        `Order ${booking.id} created. Assigned to: ${booking.providerName}`,
+        `Order ${booking.id} created. Payment is due only after the service is completed. Assigned to: ${booking.providerName}.${providerContact}`,
         'success',
         6000
       );

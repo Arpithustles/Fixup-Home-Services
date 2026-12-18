@@ -457,8 +457,8 @@
   }
 }
 
-/* ── Tablet / small desktop: hamburger so items never overlap or clip ───── */
-@media (max-width: 1280px) {
+/* ── Compact layouts: use the drawer before desktop controls can overlap ── */
+@media (max-width: 1540px) {
   .navbar-container {
     gap: 12px;
     padding: 0 20px;
@@ -501,10 +501,31 @@
 
 @media (max-width: 520px) {
   .navbar-container {
-    padding: 0 16px;
+    gap: 8px;
+    padding: 0 12px;
   }
 
   .navbar-right {
-    gap: 10px;
+    gap: 8px;
+  }
+
+  .navbar-fixup .navbar-right > .btn-theme-toggle {
+    margin: 0;
+  }
+
+  .navbar-right > .btn-secondary-fixup {
+    padding-right: 8px;
+    padding-left: 8px;
+    font-size: 0.78rem;
+  }
+
+  .user-display-name {
+    max-width: 70px;
+  }
+}
+
+@media (max-width: 410px) {
+  .navbar-right > .btn-secondary-fixup {
+    display: none;
   }
 }

@@ -1,13 +1,19 @@
 /**
  * FIXUP ZERO-DEPENDENCY NATIVE NODE.JS HTTP REST API SERVER
- * Runs on pure Node.js (v14+) without needing 'npm install' or internet access!
+ * Runs on pure Node.js (v18+) without needing 'npm install' or internet access!
  */
+
+require('./config/loadEnv');
 
 const http = require('http');
 const url = require('url');
 const fs = require('fs');
 const path = require('path');
 const db = require('./config/db');
+const authController = require('./controllers/authController');
+const paymentController = require('./controllers/paymentController');
+const providerController = require('./controllers/providerController');
+const bookingController = require('./controllers/bookingController');
 
 const PORT = process.env.PORT || 5000;
 const PROJECT_ROOT = path.resolve(__dirname, '..');
@@ -97,6 +103,33 @@ async function serveStaticFile(req, res, filePath, allowedRoot) {
   }
 }
 
+async function invokeController(controller, req, res) {
+  let statusCode = 500;
+  let payload = { success: false, error: 'Request could not be completed.' };
+  let redirectUrl = '';
+  const controllerResponse = {
+    status(code) {
+      statusCode = code;
+      return this;
+    },
+    json(data) {
+      payload = data;
+      return this;
+    },
+    redirect(code, target) {
+      statusCode = code;
+      redirectUrl = target;
+      return this;
+    }
+  };
+  await controller(req, controllerResponse);
+  if (redirectUrl) {
+    res.writeHead(statusCode, { Location: redirectUrl });
+    return res.end();
+  }
+  return sendJson(res, statusCode, payload);
+}
+
 const server = http.createServer(async (req, res) => {
   const parsedUrl = url.parse(req.url, true);
   const pathname = parsedUrl.pathname;
@@ -121,6 +154,32 @@ const server = http.createServer(async (req, res) => {
         uptime: process.uptime(),
         timestamp: new Date().toISOString()
       });
+    }
+
+    if (pathname === '/api/auth/verification/send' && method === 'POST') {
+      return await invokeController(authController.sendVerificationCode, { body: await parseBody(req) }, res);
+    }
+    if (pathname === '/api/auth/verification/verify' && method === 'POST') {
+      return await invokeController(authController.verifyCode, { body: await parseBody(req) }, res);
+    }
+    if (pathname === '/api/payments/razorpay/create' && method === 'POST') {
+      return await invokeController(paymentController.createRazorpayPayment, { body: await parseBody(req) }, res);
+    }
+    if (pathname === '/api/payments/razorpay/verify' && method === 'GET') {
+      return await invokeController(paymentController.verifyRazorpayPayment, { query: parsedUrl.query }, res);
+    }
+    if (pathname === '/api/payments/razorpay/return' && method === 'GET') {
+      return await invokeController(paymentController.handleRazorpayReturn, { query: parsedUrl.query }, res);
+    }
+    if (pathname === '/api/providers/search' && method === 'GET') {
+      return await invokeController(providerController.searchNearbyProviders, { query: parsedUrl.query }, res);
+    }
+    if (pathname.startsWith('/api/bookings/') && pathname.endsWith('/review') && method === 'POST') {
+      const bookingId = pathname.slice('/api/bookings/'.length, -'/review'.length);
+      return await invokeController(bookingController.submitReview, {
+        params: { id: decodeURIComponent(bookingId) },
+        body: await parseBody(req)
+      }, res);
     }
 
     // Serve the landing page and files contained in the frontend directory only.
@@ -177,9 +236,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { success: true, data: db.getBookings() });
     }
     if (pathname === '/api/bookings' && method === 'POST') {
-      const body = await parseBody(req);
-      const created = db.createBooking(body);
-      return sendJson(res, 201, { success: true, data: created });
+      return await invokeController(bookingController.createBooking, { body: await parseBody(req) }, res);
     }
 
     // Admin Metrics

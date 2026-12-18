@@ -5,8 +5,6 @@
  * and outputs the message body to server logs rather than silently failing.
  */
 
-const nodemailer = null; // Can be loaded via require('nodemailer') if installed
-
 class EmailService {
   constructor() {
     this.isConfigured = Boolean(
@@ -28,6 +26,9 @@ class EmailService {
     }
 
     if (!this.isConfigured) {
+      if (process.env.NODE_ENV === 'production') {
+        throw new Error('SMTP is required to send email in production.');
+      }
       console.log(`\n================== [OUTGOING FIXUP NOTIFICATION] ==================`);
       console.log(`TO: ${to}`);
       console.log(`SUBJECT: ${subject}`);
@@ -68,16 +69,19 @@ class EmailService {
   async sendRegistrationOtp(to, otpCode, role) {
     return this.sendMail({
       to,
-      subject: `Your Fixup Account Verification OTP: ${otpCode}`,
-      text: `Your 6-digit verification code is: ${otpCode}. It expires in 5 minutes. Do not share this OTP with anyone.`
+      subject: 'Verify your Fixup account',
+      text: `Your Fixup ${role} account verification code is: ${otpCode}. It expires in 5 minutes. Do not share this code with anyone.`
     });
   }
 
   async sendBookingConfirmation(to, booking) {
+    const providerContact = booking.providerPhone && booking.providerEmail
+      ? `Your assigned professional is ${booking.providerName}. Contact: ${booking.providerPhone}, ${booking.providerEmail}.`
+      : 'Your professional is being matched. We will share their contact details once assigned.';
     return this.sendMail({
       to,
       subject: `Booking Confirmed: ${booking.serviceName} (${booking.id})`,
-      text: `Hello ${booking.customerName}, your request for ${booking.serviceName} is confirmed for ${booking.date} (${booking.timeSlot}). Total amount: ₹${booking.totalAmount}.`
+      text: `Hello ${booking.customerName}, your request for ${booking.serviceName} is confirmed for ${booking.date} (${booking.timeSlot}). Amount due after the service is completed: ₹${booking.totalAmount}. ${providerContact}`
     });
   }
 

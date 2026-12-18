@@ -16,6 +16,44 @@
   }
 
   const prefix = getPrefix();
+  const otpDeliveryModes = {};
+
+  async function sendVerificationCode(email, role) {
+    if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+      try {
+        const response = await fetch('/api/auth/verification/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, role })
+        });
+        if (response.status === 404) throw new TypeError('Verification API is not available on this static server.');
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Unable to send verification email.');
+        otpDeliveryModes[email] = 'server';
+        return { code: result.demoCode || '', mode: result.mode || 'SMTP' };
+      } catch (error) {
+        if (error instanceof Error && !/fetch|network|Verification API is not available/i.test(error.message)) throw error;
+        console.warn('Verification API unavailable; using local demo verification.', error);
+      }
+    }
+
+    otpDeliveryModes[email] = 'local';
+    return { code: window.FixupStore.generateOtp(email), mode: 'LOCAL_DEMO' };
+  }
+
+  async function verifyVerificationCode(email, code) {
+    if (otpDeliveryModes[email] === 'server') {
+      const response = await fetch('/api/auth/verification/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, code })
+      });
+      const result = await response.json();
+      if (!response.ok) return { success: false, message: result.error || 'Email verification failed.' };
+      return { success: true, message: result.message };
+    }
+    return window.FixupStore.verifyOtp(email, code);
+  }
 
   // --- Customer Registration Logic ---
   window.initCustomerRegistration = function () {
@@ -24,7 +62,7 @@
     const registerSection = document.getElementById('registerFormSection');
     let registeredEmail = '';
 
-    form?.addEventListener('submit', (e) => {
+    form?.addEventListener('submit', async (e) => {
       e.preventDefault();
 
       const name = document.getElementById('regName').value.trim();
@@ -60,7 +98,13 @@
 
       // Generate OTP and switch to OTP screen
       registeredEmail = email;
-      const otpCode = window.FixupStore.generateOtp(email);
+      let delivery;
+      try {
+        delivery = await sendVerificationCode(email, 'customer');
+      } catch (error) {
+        window.FixupToast.show('Email could not be sent', error.message, 'danger');
+        return;
+      }
 
       // Stash temporary pending customer
       window._pendingCustomer = {
@@ -81,7 +125,10 @@
       otpSection.style.display = 'block';
       document.getElementById('otpTargetEmail').textContent = email;
 
-      window.FixupToast.show('OTP Sent!', `A 6-digit verification code has been dispatched to ${email}. (Demo Code: ${otpCode})`, 'success', 8000);
+      const deliveryMessage = delivery.code
+        ? `A 6-digit verification code is ready for ${email}. (Demo Code: ${delivery.code})`
+        : `A 6-digit verification code has been emailed to ${email}. Check your inbox.`;
+      window.FixupToast.show('OTP Sent!', deliveryMessage, 'success', 8000);
       setupOtpInputs('customer');
     });
   };
@@ -111,6 +158,24 @@
       }
       window.scrollTo({ top: 120, behavior: 'smooth' });
     }
+
+    document.getElementById('setProviderLocation')?.addEventListener('click', () => {
+      const status = document.getElementById('providerLocationStatus');
+      if (!navigator.geolocation) {
+        status.textContent = 'Location is not supported by this browser. You can continue without coordinates.';
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        position => {
+          providerData.latitude = position.coords.latitude;
+          providerData.longitude = position.coords.longitude;
+          status.textContent = 'Service location saved for nearby search.';
+        },
+        error => {
+          status.textContent = error.message || 'Location was not shared. You can continue without coordinates.';
+        }
+      );
+    });
 
     // Step 1: Personal
     document.getElementById('btnStep1Next')?.addEventListener('click', () => {
@@ -168,6 +233,7 @@
       providerData.state = state;
       providerData.pincode = pincode;
       providerData.fullAddress = fullAddress;
+      providerData.location = `${city}, ${state}`;
 
       showStep(3);
     });
@@ -203,14 +269,21 @@
     document.getElementById('btnStep4Next')?.addEventListener('click', () => {
       const idType = document.getElementById('proIdType').value;
       const idNumber = document.getElementById('proIdNumber').value.trim();
+      const upiId = document.getElementById('proUpiId').value.trim().toLowerCase();
 
       if (!idType || !idNumber) {
         window.FixupToast.show('KYC Required', 'Please provide your government identity document type and number.', 'warning');
         return;
       }
 
+      if (!/^[\w.-]+@[\w.-]+$/.test(upiId)) {
+        window.FixupToast.show('Valid UPI ID Required', 'Enter a valid UPI ID such as name@bank.', 'warning');
+        return;
+      }
+
       providerData.idType = idType;
       providerData.idNumber = idNumber;
+      providerData.payoutDetails = { upiId };
 
       // Populate Step 5 Review Table
       document.getElementById('revName').textContent = providerData.name;
@@ -218,14 +291,21 @@
       document.getElementById('revCategory').textContent = `${providerData.serviceCategory} (${providerData.experienceYears} Yrs Exp)`;
       document.getElementById('revAddress').textContent = `${providerData.fullAddress}, ${providerData.city} - ${providerData.pincode}`;
       document.getElementById('revKyc').textContent = `${providerData.idType} (${providerData.idNumber}) - Document Upload Verified`;
+      document.getElementById('revPayoutUpi').textContent = upiId;
 
       showStep(5);
     });
 
     // Step 5: Submit & Trigger OTP
     document.getElementById('btnStep5Prev')?.addEventListener('click', () => showStep(4));
-    document.getElementById('btnStep5Submit')?.addEventListener('click', () => {
-      const otpCode = window.FixupStore.generateOtp(providerData.email);
+    document.getElementById('btnStep5Submit')?.addEventListener('click', async () => {
+      let delivery;
+      try {
+        delivery = await sendVerificationCode(providerData.email, 'provider');
+      } catch (error) {
+        window.FixupToast.show('Email could not be sent', error.message, 'danger');
+        return;
+      }
 
       // Stash pending provider
       window._pendingProvider = {
@@ -242,7 +322,6 @@
         lastKycDate: new Date().toISOString(),
         nextKycDate: new Date(Date.now() + 15 * 86400000).toISOString(),
         earnings: { total: 0, last7Days: 0, last30Days: 0, last6Months: 0, today: 0 },
-        payoutDetails: { upiId: `${providerData.username}@okaxis` },
         loyalCustomers: [],
         ...providerData
       };
@@ -252,7 +331,10 @@
       otpSection.style.display = 'block';
       document.getElementById('otpTargetEmail').textContent = providerData.email;
 
-      window.FixupToast.show('Verification OTP Dispatched', `6-digit verification code sent to ${providerData.email}. (Demo Code: ${otpCode})`, 'success', 8000);
+      const deliveryMessage = delivery.code
+        ? `6-digit verification code ready for ${providerData.email}. (Demo Code: ${delivery.code})`
+        : `6-digit verification code emailed to ${providerData.email}. Check your inbox.`;
+      window.FixupToast.show('Verification OTP Dispatched', deliveryMessage, 'success', 8000);
       setupOtpInputs('provider');
     });
   };
@@ -275,7 +357,7 @@
     });
 
     const verifyBtn = document.getElementById('btnVerifyOtp');
-    verifyBtn?.addEventListener('click', () => {
+    verifyBtn?.addEventListener('click', async () => {
       const code = Array.from(inputs).map(i => i.value).join('');
       if (code.length !== 6) {
         window.FixupToast.show('Incomplete Code', 'Please enter all 6 digits of the OTP.', 'warning');
@@ -283,7 +365,13 @@
       }
 
       const email = document.getElementById('otpTargetEmail').textContent.trim();
-      const res = window.FixupStore.verifyOtp(email, code);
+      let res;
+      try {
+        res = await verifyVerificationCode(email, code);
+      } catch (error) {
+        window.FixupToast.show('Verification unavailable', error.message, 'danger');
+        return;
+      }
 
       if (res.success) {
         if (role === 'customer' && window._pendingCustomer) {
@@ -313,10 +401,17 @@
     });
 
     // Resend OTP
-    document.getElementById('btnResendOtp')?.addEventListener('click', () => {
+    document.getElementById('btnResendOtp')?.addEventListener('click', async () => {
       const email = document.getElementById('otpTargetEmail').textContent.trim();
-      const code = window.FixupStore.generateOtp(email);
-      window.FixupToast.show('New OTP Generated', `A fresh OTP was sent to ${email}. (Demo Code: ${code})`, 'info', 7000);
+      try {
+        const delivery = await sendVerificationCode(email, role);
+        const message = delivery.code
+          ? `A new code for ${email} is ready. (Demo Code: ${delivery.code})`
+          : `A new verification code was emailed to ${email}.`;
+        window.FixupToast.show('Verification code sent', message, 'info', 7000);
+      } catch (error) {
+        window.FixupToast.show('Email could not be sent', error.message, 'danger');
+      }
     });
   }
 

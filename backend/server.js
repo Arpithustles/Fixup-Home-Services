@@ -3,6 +3,8 @@
  * Main Entry Point
  */
 
+require('./config/loadEnv');
+
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
@@ -11,9 +13,13 @@ const serviceRoutes = require('./routes/serviceRoutes');
 const providerRoutes = require('./routes/providerRoutes');
 const bookingRoutes = require('./routes/bookingRoutes');
 const adminRoutes = require('./routes/adminRoutes');
+const authRoutes = require('./routes/authRoutes');
+const paymentRoutes = require('./routes/paymentRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const PROJECT_ROOT = path.resolve(__dirname, '..');
+const FRONTEND_ROOT = path.join(PROJECT_ROOT, 'frontend');
 
 // Middleware
 app.use(cors());
@@ -31,6 +37,16 @@ app.use('/api/services', serviceRoutes);
 app.use('/api/providers', providerRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/payments', paymentRoutes);
+
+// Root web app
+app.get('/', (req, res) => {
+  res.sendFile(path.join(PROJECT_ROOT, 'index.html'));
+});
+
+app.use('/frontend', express.static(FRONTEND_ROOT));
+app.use(express.static(FRONTEND_ROOT));
 
 // Health Endpoint
 app.get('/api/health', (req, res) => {
@@ -43,14 +59,18 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Root API Welcome
-app.get('/', (req, res) => {
+// API Welcome
+app.get('/api', (req, res) => {
   res.json({
     message: 'Welcome to Fixup REST API Server',
     endpoints: {
       services: '/api/services',
       providers: '/api/providers',
+      providerSearch: '/api/providers/search?latitude=28.5355&longitude=77.391&radiusKm=5',
       bookings: '/api/bookings',
+      emailVerification: '/api/auth/verification/send',
+      razorpayMockCheckout: '/api/payments/razorpay/create',
+      razorpayMockVerify: '/api/payments/razorpay/verify',
       adminMetrics: '/api/admin/metrics',
       health: '/api/health'
     }

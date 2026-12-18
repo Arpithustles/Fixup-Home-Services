@@ -190,6 +190,8 @@
       name: 'Rajesh Sharma',
       email: 'rajesh.sharma@fixup.in',
       phone: '+91 98765 43210',
+      latitude: 28.6139,
+      longitude: 77.3645,
       avatar: 'https://images.unsplash.com/photo-1540569014015-19a7be504e3a?auto=format&fit=crop&w=300&q=80',
       serviceCategory: 'Electrical',
       secondaryCategory: 'Appliance Repair',
@@ -230,6 +232,8 @@
       name: 'Vikram Chawla',
       email: 'vikram.chawla@fixup.in',
       phone: '+91 98123 45678',
+      latitude: 28.5706,
+      longitude: 77.326,
       avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=300&q=80',
       serviceCategory: 'Plumbing',
       experienceYears: 6,
@@ -263,6 +267,8 @@
       name: 'Sunita Devi',
       email: 'sunita.devi@fixup.in',
       phone: '+91 99988 77665',
+      latitude: 28.545,
+      longitude: 77.355,
       avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=300&q=80',
       serviceCategory: 'Cleaning',
       experienceYears: 7,
@@ -296,6 +302,8 @@
       name: 'Mohammad Farooq',
       email: 'm.farooq@fixup.in',
       phone: '+91 98222 33445',
+      latitude: 28.631,
+      longitude: 77.375,
       avatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=300&q=80',
       serviceCategory: 'Carpentry',
       experienceYears: 10,
@@ -311,6 +319,110 @@
       nextKycDate: new Date(now + 14 * dayMs).toISOString(),
       earnings: { total: 98000, last7Days: 0, last30Days: 14000, last6Months: 92000, today: 0 },
       payoutDetails: { upiId: 'farooq.craft@okaxis' },
+      loyalCustomers: []
+    },
+    {
+      id: 'pro-105',
+      username: 'amit_cooling',
+      passwordHash: 'amit123',
+      name: 'Amit Patel',
+      email: 'amit.patel@fixup.in',
+      phone: '+91 98760 12345',
+      latitude: 28.552,
+      longitude: 77.385,
+      avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=300&q=80',
+      serviceCategory: 'AC Repair',
+      experienceYears: 9,
+      rating: 4.89,
+      reviewsCount: 176,
+      completedJobs: 296,
+      pendingJobs: 0,
+      assignedJobs: 0,
+      feedbackPoints: 875,
+      status: 'online',
+      kycStatus: 'verified',
+      lastKycDate: new Date(now - 4 * dayMs).toISOString(),
+      nextKycDate: new Date(now + 11 * dayMs).toISOString(),
+      earnings: { total: 128400, last7Days: 7200, last30Days: 28600, last6Months: 121000, today: 1650 },
+      payoutDetails: { upiId: 'amit.cooling@okaxis' },
+      loyalCustomers: []
+    },
+    {
+      id: 'pro-106',
+      username: 'meera_paints',
+      passwordHash: 'meera123',
+      name: 'Meera Nair',
+      email: 'meera.nair@fixup.in',
+      phone: '+91 98760 23456',
+      latitude: 28.508,
+      longitude: 77.373,
+      avatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=300&q=80',
+      serviceCategory: 'Painting',
+      experienceYears: 7,
+      rating: 4.93,
+      reviewsCount: 98,
+      completedJobs: 184,
+      pendingJobs: 0,
+      assignedJobs: 0,
+      feedbackPoints: 820,
+      status: 'online',
+      kycStatus: 'verified',
+      lastKycDate: new Date(now - 2 * dayMs).toISOString(),
+      nextKycDate: new Date(now + 13 * dayMs).toISOString(),
+      earnings: { total: 86200, last7Days: 4100, last30Days: 17800, last6Months: 81000, today: 900 },
+      payoutDetails: { upiId: 'meera.nair@okaxis' },
+      loyalCustomers: []
+    },
+    {
+      id: 'pro-107',
+      username: 'sanjay_handyman',
+      passwordHash: 'sanjay123',
+      name: 'Sanjay Kumar',
+      email: 'sanjay.kumar@fixup.in',
+      phone: '+91 98760 34567',
+      latitude: 28.541,
+      longitude: 77.402,
+      avatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=300&q=80',
+      serviceCategory: 'Other Services',
+      experienceYears: 5,
+      rating: 4.86,
+      reviewsCount: 74,
+      completedJobs: 126,
+      pendingJobs: 0,
+      assignedJobs: 0,
+      feedbackPoints: 740,
+      status: 'online',
+      kycStatus: 'verified',
+      lastKycDate: new Date(now - 5 * dayMs).toISOString(),
+      nextKycDate: new Date(now + 10 * dayMs).toISOString(),
+      earnings: { total: 53400, last7Days: 2800, last30Days: 12100, last6Months: 49700, today: 650 },
+      payoutDetails: { upiId: 'sanjay.kumar@okaxis' },
+      loyalCustomers: []
+    },
+    {
+      id: 'pro-108',
+      username: 'nikhil_plumb',
+      passwordHash: 'nikhil123',
+      name: 'Nikhil Sharma',
+      email: 'nikhil.sharma@fixup.in',
+      phone: '+91 98760 45678',
+      latitude: 28.542,
+      longitude: 77.398,
+      avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=300&q=80',
+      serviceCategory: 'Plumbing',
+      experienceYears: 6,
+      rating: 4.91,
+      reviewsCount: 112,
+      completedJobs: 203,
+      pendingJobs: 0,
+      assignedJobs: 0,
+      feedbackPoints: 790,
+      status: 'online',
+      kycStatus: 'verified',
+      lastKycDate: new Date(now - 6 * dayMs).toISOString(),
+      nextKycDate: new Date(now + 9 * dayMs).toISOString(),
+      earnings: { total: 74600, last7Days: 3900, last30Days: 16200, last6Months: 69100, today: 850 },
+      payoutDetails: { upiId: 'nikhil.sharma@okaxis' },
       loyalCustomers: []
     }
   ];
@@ -357,7 +469,7 @@
       serviceName: 'Electrical Repair & Wiring',
       category: 'Electrical',
       problemDescription: 'Main MCB switch trips whenever heavy kitchen appliances turn on.',
-      date: '2026-11-19',
+      date: new Date().toISOString().slice(0, 10),
       timeSlot: '10:00 AM - 12:00 PM',
       isNight: false,
       isEmergency: true,
@@ -365,6 +477,10 @@
       status: 'in_progress', // 'pending', 'assigned', 'accepted', 'in_progress', 'completed'
       providerId: 'pro-101',
       providerName: 'Rajesh Sharma',
+      providerPhone: '+91 98765 43210',
+      providerEmail: 'rajesh.sharma@fixup.in',
+      providerLatitude: 28.6139,
+      providerLongitude: 77.3645,
       basePrice: 449,
       nightCharge: 0,
       emergencyCharge: 350,
@@ -383,7 +499,7 @@
       serviceName: 'Plumbing & Water System Repair',
       category: 'Plumbing',
       problemDescription: 'Severe kitchen pipeline backflow and drainage choke.',
-      date: '2026-11-19',
+      date: new Date(Date.now() + dayMs).toISOString().slice(0, 10),
       timeSlot: '09:00 PM - 11:00 PM',
       isNight: true,
       isEmergency: false,
@@ -391,6 +507,10 @@
       status: 'assigned',
       providerId: 'pro-102',
       providerName: 'Vikram Chawla',
+      providerPhone: '+91 98123 45678',
+      providerEmail: 'vikram.chawla@fixup.in',
+      providerLatitude: 28.5706,
+      providerLongitude: 77.326,
       basePrice: 399,
       nightCharge: 100,
       emergencyCharge: 0,
@@ -409,7 +529,7 @@
       serviceName: 'Deep Home & Kitchen Cleaning',
       category: 'Cleaning',
       problemDescription: 'Full apartment festive sanitization.',
-      date: '2026-11-15',
+      date: new Date(Date.now() - 3 * dayMs).toISOString().slice(0, 10),
       timeSlot: '09:00 AM - 01:00 PM',
       isNight: false,
       isEmergency: false,
@@ -423,9 +543,72 @@
       addons: [{ name: 'Sofa & Fabric Mattress Shampooing', price: 399 }],
       taxAndPlatform: 55,
       totalAmount: 1153,
+      paymentStatus: 'paid',
+      paymentMethod: 'upi',
+      paymentReference: 'DEMO-SEED-9103',
       rating: 5,
       reviewText: 'Flawless cleaning! Sunita and her assistant cleaned every tile spotlessly.',
       createdAt: new Date(now - 3 * dayMs).toISOString()
+    },
+    {
+      id: 'FX-9104',
+      customerId: 'cust-202',
+      customerName: 'Aman Mehra',
+      customerPhone: '+91 98777 66554',
+      customerAddress: 'House 14B, Indirapuram, Ghaziabad',
+      serviceId: 'srv-ac',
+      serviceName: 'Air Conditioner Servicing & Repair',
+      category: 'AC Repair',
+      problemDescription: 'Seasonal AC service and filter cleaning.',
+      date: new Date(Date.now() - 7 * dayMs).toISOString().slice(0, 10),
+      timeSlot: '11:00 AM - 01:00 PM',
+      isNight: false,
+      isEmergency: false,
+      statusStep: 5,
+      status: 'completed',
+      providerId: 'pro-105',
+      providerName: 'Amit Patel',
+      providerPhone: '+91 98760 12345',
+      providerEmail: 'amit.patel@fixup.in',
+      providerLatitude: 28.552,
+      providerLongitude: 77.385,
+      basePrice: 599,
+      nightCharge: 0,
+      emergencyCharge: 0,
+      addons: [],
+      taxAndPlatform: 30,
+      totalAmount: 629,
+      paymentStatus: 'paid',
+      paymentMethod: 'upi',
+      paymentReference: 'DEMO-SEED-9104',
+      createdAt: new Date(now - 8 * dayMs).toISOString()
+    },
+    {
+      id: 'FX-9105',
+      customerId: 'cust-201',
+      customerName: 'Priya Verma',
+      customerPhone: '+91 98111 22334',
+      customerAddress: 'Flat 402, Lotus Boulevard, Sector 100, Noida',
+      serviceId: 'srv-paint-wall',
+      serviceName: 'Wall Painting',
+      category: 'Painting',
+      problemDescription: 'Touch up a bedroom accent wall.',
+      date: new Date(Date.now() + 2 * dayMs).toISOString().slice(0, 10),
+      timeSlot: '02:00 PM - 04:00 PM',
+      isNight: false,
+      isEmergency: false,
+      statusStep: 1,
+      status: 'pending',
+      providerId: null,
+      providerName: 'Matching Verified Pro...',
+      basePrice: 999,
+      nightCharge: 0,
+      emergencyCharge: 0,
+      addons: [],
+      taxAndPlatform: 50,
+      totalAmount: 1049,
+      paymentStatus: 'unpaid',
+      createdAt: new Date(now - 3600000).toISOString()
     }
   ];
 
@@ -457,6 +640,24 @@
       serviceName: 'Electrical MCB Diagnostic',
       date: '2 weeks ago',
       content: 'The 60-minute emergency request works! Had a midnight fuse blowout and Rajesh reached in 30 minutes. Extremely polite and verified.'
+    },
+    {
+      id: 'rev-4',
+      authorName: 'Dr. Sameer Kapoor',
+      location: 'Cyber City, Gurugram',
+      rating: 5,
+      serviceName: 'AC Inverter Repair',
+      date: '1 week ago',
+      content: 'The technician diagnosed the cooling issue quickly, explained the repair before starting, and left the workspace spotless.'
+    },
+    {
+      id: 'rev-5',
+      authorName: 'Neha Bansal',
+      location: 'Indirapuram, Ghaziabad',
+      rating: 5,
+      serviceName: 'Carpentry & Door Lock Fitting',
+      date: '2 weeks ago',
+      content: 'Arrived on time, fitted the lock neatly, and walked me through the warranty. Easy booking and clear pricing.'
     }
   ];
 
@@ -519,6 +720,51 @@
             this.data.services = SEED_SERVICES;
             this.save();
           }
+
+          this.data.providers = this.data.providers || [];
+          this.data.bookings = this.data.bookings || [];
+          let providersUpdated = false;
+          SEED_PROVIDERS.forEach(seed => {
+            const existing = this.data.providers.find(provider => provider.id === seed.id);
+            if (!existing) {
+              this.data.providers.push(seed);
+              providersUpdated = true;
+            } else {
+              ['email', 'latitude', 'longitude'].forEach(key => {
+                if (existing[key] === undefined && seed[key] !== undefined) {
+                  existing[key] = seed[key];
+                  providersUpdated = true;
+                }
+              });
+              SEED_BOOKINGS.forEach(seed => {
+                if (!this.data.bookings.some(booking => booking.id === seed.id)) {
+                  this.data.bookings.push(seed);
+                  providersUpdated = true;
+                }
+              });
+              this.data.bookings.forEach(booking => {
+                const provider = this.data.providers.find(item => item.id === booking.providerId);
+                if (!provider) return;
+                ['providerPhone', 'providerEmail', 'providerLatitude', 'providerLongitude'].forEach(key => {
+                  const providerKey = key.replace('provider', '').replace(/^./, letter => letter.toLowerCase());
+                  if (booking[key] === undefined && provider[providerKey] !== undefined) {
+                    booking[key] = provider[providerKey];
+                    providersUpdated = true;
+                  }
+                });
+              });
+            }
+          });
+          this.data.bookings.forEach(booking => {
+            if (booking.status !== 'completed' && ['paid', 'demo_paid'].includes(booking.paymentStatus)) {
+              booking.paymentStatus = 'unpaid';
+              delete booking.paymentMethod;
+              delete booking.paymentReference;
+              delete booking.paidAt;
+              providersUpdated = true;
+            }
+          });
+          if (providersUpdated) this.save();
         } catch (e) {
           console.error('State parse error, re-initializing:', e);
           localStorage.removeItem(STORAGE_KEY);
@@ -623,6 +869,37 @@
       return (this.data.providers || []).find(p => p.id === id);
     }
 
+    getNearbyProviders({ category, latitude, longitude, radiusKm = 10 } = {}) {
+      if (!Number.isFinite(Number(latitude)) || !Number.isFinite(Number(longitude))) return [];
+      const toRadians = degrees => degrees * Math.PI / 180;
+      const distanceBetween = (lat1, lon1, lat2, lon2) => {
+        const dLat = toRadians(lat2 - lat1);
+        const dLon = toRadians(lon2 - lon1);
+        const a = Math.sin(dLat / 2) ** 2 +
+          Math.cos(toRadians(lat1)) * Math.cos(toRadians(lat2)) *
+          Math.sin(dLon / 2) ** 2;
+        return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      };
+
+      return this.getProviders()
+        .filter(provider =>
+          provider.status === 'online' &&
+          provider.kycStatus === 'verified' &&
+          (!category || provider.serviceCategory.toLowerCase() === category.toLowerCase()) &&
+          Number.isFinite(Number(provider.latitude)) &&
+          Number.isFinite(Number(provider.longitude))
+        )
+        .map(provider => ({
+          ...provider,
+          distanceKm: distanceBetween(
+            Number(latitude), Number(longitude),
+            Number(provider.latitude), Number(provider.longitude)
+          )
+        }))
+        .filter(provider => provider.distanceKm <= Number(radiusKm))
+        .sort((a, b) => a.distanceKm - b.distanceKm);
+    }
+
     updateProviderStatus(id, newStatus) {
       const pro = this.getProviderById(id);
       if (pro) {
@@ -664,10 +941,12 @@
       const newId = 'FX-' + Math.floor(1000 + Math.random() * 9000);
       
       // Auto-assign nearest verified online provider in category if available
-      const availablePro = this.getProviders().find(
-        p => p.serviceCategory.toLowerCase() === payload.category.toLowerCase() &&
-             p.status === 'online' && p.kycStatus === 'verified'
-      );
+      const availablePro = this.getNearbyProviders({
+        category: payload.category,
+        latitude: payload.latitude,
+        longitude: payload.longitude,
+        radiusKm: payload.radiusKm || 10
+      })[0];
 
       const booking = {
         id: newId,
@@ -676,7 +955,14 @@
         status: availablePro ? 'assigned' : 'pending',
         providerId: availablePro ? availablePro.id : null,
         providerName: availablePro ? availablePro.name : 'Matching Verified Pro...',
-        ...payload
+        providerPhone: availablePro ? availablePro.phone : '',
+        providerEmail: availablePro ? availablePro.email : '',
+        providerLatitude: availablePro ? availablePro.latitude : null,
+        providerLongitude: availablePro ? availablePro.longitude : null,
+        ...payload,
+        paymentStatus: 'unpaid',
+        paymentMethod: '',
+        paymentReference: ''
       };
 
       this.data.bookings.unshift(booking);
@@ -684,29 +970,106 @@
       return booking;
     }
 
+    submitReview(bookingId, rating, content) {
+      const booking = this.getBookingById(bookingId);
+      const score = Number(rating);
+      if (!booking || booking.status !== 'completed') {
+        return { success: false, message: 'Only completed bookings can be reviewed.' };
+      }
+      const session = this.getSession();
+      if (!session || session.role !== 'CUSTOMER' || session.userId !== booking.customerId) {
+        return { success: false, message: 'Only the customer who booked this service can review it.' };
+      }
+      if (booking.rating) return { success: false, message: 'This booking has already been reviewed.' };
+      if (!Number.isInteger(score) || score < 1 || score > 5) {
+        return { success: false, message: 'Choose a rating from 1 to 5 stars.' };
+      }
+
+      const review = {
+        id: 'rev-' + Date.now(),
+        bookingId,
+        providerId: booking.providerId,
+        authorName: booking.customerName,
+        location: booking.customerAddress,
+        rating: score,
+        serviceName: booking.serviceName,
+        date: new Date().toISOString().slice(0, 10),
+        content: String(content || '').trim()
+      };
+      booking.rating = score;
+      booking.reviewText = review.content;
+      this.data.reviews = this.data.reviews || [];
+      this.data.reviews.unshift(review);
+
+      const provider = this.getProviderById(booking.providerId);
+      if (provider) {
+        const count = Number(provider.reviewsCount) || 0;
+        provider.rating = Number((((Number(provider.rating) || 0) * count + score) / (count + 1)).toFixed(2));
+        provider.reviewsCount = count + 1;
+      }
+      this.save();
+      return { success: true, review };
+    }
+
+    recordBookingPayment(bookingId, payment) {
+      const booking = this.getBookingById(bookingId);
+      const methods = ['razorpay'];
+      if (!booking) return { success: false, message: 'Booking not found.' };
+      const session = this.getSession();
+      if (!session || session.role !== 'CUSTOMER' || session.userId !== booking.customerId) {
+        return { success: false, message: 'Only the customer who placed this booking can pay for it.' };
+      }
+      if (booking.status !== 'completed') {
+        return { success: false, message: 'Payment is available after the service is marked complete.' };
+      }
+      if (['paid', 'demo_paid'].includes(booking.paymentStatus)) {
+        return { success: false, message: 'This booking has already been paid.' };
+      }
+      if (!payment || !methods.includes(payment.method) || !payment.reference ||
+          Number(payment.amount) !== Number(booking.totalAmount)) {
+        return { success: false, message: 'The payment details do not match this booking.' };
+      }
+
+      booking.paymentStatus = 'paid';
+      booking.paymentMethod = payment.method;
+      booking.paymentReference = payment.reference;
+      booking.paidAt = new Date().toISOString();
+
+      const provider = this.getProviderById(booking.providerId);
+      if (provider) {
+        const providerShare = Math.round(Number(booking.totalAmount) * 0.85);
+        provider.earnings = provider.earnings || {};
+        ['total', 'last7Days', 'last30Days', 'last6Months', 'today'].forEach(period => {
+          provider.earnings[period] = (Number(provider.earnings[period]) || 0) + providerShare;
+        });
+      }
+
+      this.save();
+      return { success: true, booking };
+    }
+
     updateBookingStatus(bookingId, newStatus, stepNumber) {
       const b = this.getBookingById(bookingId);
-      if (b) {
-        b.status = newStatus;
-        if (stepNumber) b.statusStep = stepNumber;
-        
-        // If completed, credit earnings to provider
-        if (newStatus === 'completed' && b.providerId) {
-          const pro = this.getProviderById(b.providerId);
-          if (pro) {
-            pro.completedJobs = (pro.completedJobs || 0) + 1;
-            const proShare = Math.round(b.totalAmount * 0.85); // 85% pro split
-            pro.earnings.total += proShare;
-            pro.earnings.last7Days += proShare;
-            pro.earnings.last30Days += proShare;
-            pro.earnings.today += proShare;
-          }
-        }
+      const nextStatus = {
+        assigned: 'accepted',
+        accepted: 'in_progress',
+        in_progress: 'completed'
+      };
+      if (!b || nextStatus[b.status] !== newStatus) return null;
 
-        this.save();
-        return b;
+      b.status = newStatus;
+      if (stepNumber) b.statusStep = stepNumber;
+
+      // Completed jobs become payable only after the customer completes payment.
+      if (newStatus === 'completed' && b.providerId) {
+        const pro = this.getProviderById(b.providerId);
+        if (pro) {
+          pro.completedJobs = (pro.completedJobs || 0) + 1;
+        }
       }
-      return null;
+
+      this.save();
+      return b;
     }
 
     // --- Dynamic Pricing Engine ---
@@ -813,6 +1176,17 @@
       if (booking.status === 'cancelled') {
         return { eligible: false, reason: 'Already cancelled.' };
       }
+      if (!['paid', 'demo_paid'].includes(booking.paymentStatus)) {
+        return {
+          eligible: true,
+          tier: 'No payment collected',
+          percentage: 0,
+          bookingAmount: Number(booking.totalAmount) || 0,
+          charge: 0,
+          refund: 0
+        };
+      }
+
       if (hoursUntil > 24) { pct = policy.moreThan24h; tier = 'More than 24 hours before'; }
       else if (hoursUntil > 12) { pct = policy.h12to24; tier = '12\u201324 hours before'; }
       else if (hoursUntil > 3) { pct = policy.h3to12; tier = '3\u201312 hours before'; }

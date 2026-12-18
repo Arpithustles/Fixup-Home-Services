@@ -1,27 +1,78 @@
 const db = require('../config/db');
+const { findNearbyProviders } = require('../services/providerSearch');
+
+function toPublicProfile(provider) {
+  return {
+    id: provider.id,
+    name: provider.name,
+    serviceCategory: provider.serviceCategory,
+    experienceYears: provider.experienceYears,
+    rating: provider.rating,
+    reviewsCount: provider.reviewsCount,
+    completedJobs: provider.completedJobs,
+    status: provider.status,
+    kycStatus: provider.kycStatus,
+    location: provider.location,
+    latitude: provider.latitude,
+    longitude: provider.longitude
+  };
+}
 
 exports.getAllProviders = (req, res) => {
   try {
-    const providers = db.getProviders();
+    const providers = db.getProviders().map(toPublicProfile);
     res.status(200).json({ success: true, count: providers.length, data: providers });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
 };
 
+exports.searchNearbyProviders = (req, res) => {
+  const latitude = Number(req.query.latitude);
+  const longitude = Number(req.query.longitude);
+  const radiusKm = Number(req.query.radiusKm);
+  const allowedRadii = [2, 5, 10];
+  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
+      !Number.isFinite(longitude) || longitude < -180 || longitude > 180 ||
+      !allowedRadii.includes(radiusKm)) {
+    return res.status(400).json({ success: false, error: 'Valid coordinates and a 2, 5, or 10 km radius are required.' });
+  }
+
+  const providers = findNearbyProviders(db.getProviders(), {
+    latitude,
+    longitude,
+    radiusKm,
+    category: req.query.category ? String(req.query.category).trim() : ''
+  });
+  const publicProviders = providers.map(provider => ({
+    ...toPublicProfile(provider),
+    distanceKm: provider.distanceKm
+  }));
+  return res.status(200).json({ success: true, count: publicProviders.length, data: publicProviders });
+};
+
 exports.registerProvider = (req, res) => {
   try {
-    const { name, phone, serviceCategory, experienceYears, location, bio } = req.body;
+    const { name, email, phone, serviceCategory, experienceYears, location, bio, latitude, longitude } = req.body;
     if (!name || !phone || !serviceCategory) {
       return res.status(400).json({ success: false, error: 'Name, phone, and serviceCategory are required.' });
     }
+    const hasCoordinates = latitude !== undefined || longitude !== undefined;
+    if (hasCoordinates &&
+        (latitude === null || longitude === null ||
+         !Number.isFinite(Number(latitude)) || Number(latitude) < -90 || Number(latitude) > 90 ||
+         !Number.isFinite(Number(longitude)) || Number(longitude) < -180 || Number(longitude) > 180)) {
+      return res.status(400).json({ success: false, error: 'Provide both valid latitude and longitude coordinates.' });
+    }
     const created = db.addProvider({
       name,
+      email: email || '',
       phone,
       serviceCategory,
       experienceYears: Number(experienceYears) || 1,
       location: location || 'Delhi NCR',
-      bio: bio || 'Professional technician'
+      bio: bio || 'Professional technician',
+      ...(hasCoordinates ? { latitude: Number(latitude), longitude: Number(longitude) } : {})
     });
     res.status(201).json({ success: true, message: 'Registration submitted. KYC pending review.', data: created });
   } catch (err) {
