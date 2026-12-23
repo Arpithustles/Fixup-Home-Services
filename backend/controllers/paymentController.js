@@ -1,7 +1,6 @@
 const db = require('../config/db');
 const razorpayGateway = require('../services/razorpayMockGateway');
 const crypto = require('crypto');
-const cashfreeGateway = require('../services/cashfreeGateway');
 
 const BOOKING_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -217,134 +216,69 @@ exports.handleRazorpayReturn = async (req, res) => {
   return res.redirect(302, returnUrl);
 };
 
-function getCashfreeCustomerDetails(customer) {
-  const phoneDigits = String(customer.phone || '').replace(/\D/g, '');
-  const phone = phoneDigits.length === 12 && phoneDigits.startsWith('91')
-    ? phoneDigits.slice(2)
-    : phoneDigits;
-  if (!/^\d{10}$/.test(phone)) {
-    throw new cashfreeGateway.CashfreeError('Your account needs a valid 10-digit mobile number before payment.', 400);
-  }
-  const email = String(customer.email || '').trim();
-  return {
-    id: customer.id,
-    name: String(customer.name || 'Fixup customer'),
-    phone,
-    email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : ''
+function buildDemoQrDataUrl(intentId, bookingId, amount) {
+  const size = 21;
+  const moduleSize = 10;
+  const quietZone = 20;
+  const totalSize = size * moduleSize + quietZone * 2;
+  const seed = crypto
+    .createHash('sha256')
+    .update(`${intentId}:${bookingId}:${amount.toFixed(2)}:demo-only`)
+    .digest();
+
+  const isFinderCell = (row, col) => {
+    const inCorner = (r0, c0) => row >= r0 && row < r0 + 7 && col >= c0 && col < c0 + 7;
+    return inCorner(0, 0) || inCorner(0, size - 7) || inCorner(size - 7, 0);
   };
-}
+  const isCenterBadge = (row, col) => row >= 8 && row <= 12 && col >= 5 && col <= 15;
 
-function getCashfreeIntent(orderId) {
-  const intent = db.getPaymentIntent(orderId);
-  return intent && intent.gateway === 'cashfree' ? intent : null;
-}
+  const rects = [];
+  const drawFinder = (r0, c0) => {
+    const x = quietZone + c0 * moduleSize;
+    const y = quietZone + r0 * moduleSize;
+    rects.push(`<rect x="${x}" y="${y}" width="70" height="70" rx="6" fill="#0f172a"/>`);
+    rects.push(`<rect x="${x + 10}" y="${y + 10}" width="50" height="50" rx="4" fill="#ffffff"/>`);
+    rects.push(`<rect x="${x + 20}" y="${y + 20}" width="30" height="30" rx="3" fill="#0f172a"/>`);
+  };
+  drawFinder(0, 0);
+  drawFinder(0, size - 7);
+  drawFinder(size - 7, 0);
 
-function assertCashfreeOrderMatches(intent, order) {
-  if (!order || order.order_id !== intent.orderId ||
-      Number(order.order_amount) !== Number(intent.amount) ||
-      order.order_currency !== 'INR') {
-    throw new cashfreeGateway.CashfreeError('Cashfree returned an order that does not match this invoice.', 409);
-  }
-}
-
-function finalizeCashfreePayment(intent, payment) {
-  const booking = db.getBookingById(intent.bookingId);
-  if (!booking || booking.status !== 'completed' ||
-      Number(booking.totalAmount) !== Number(intent.amount) ||
-      Number(intent.amountPaise) !== Math.round(Number(booking.totalAmount) * 100) ||
-      Number(payment.payment_amount) !== Number(intent.amount) ||
-      payment.payment_currency !== 'INR' ||
-      payment.payment_status !== 'SUCCESS' ||
-      !payment.cf_payment_id) {
-    throw new cashfreeGateway.CashfreeError('The successful Cashfree payment does not match the final invoice.', 409);
-  }
-  if (intent.status === 'paid' && booking.paymentReference === String(payment.cf_payment_id)) {
-    return {
-      status: 'paid',
-      payment: { amount: intent.amount, method: 'cashfree', reference: String(payment.cf_payment_id) },
-      booking
-    };
-  }
-
-  const result = db.recordBookingPayment(booking.id, {
-    amount: intent.amount,
-    method: 'cashfree',
-    reference: String(payment.cf_payment_id)
-  });
-  if (!result.success) {
-    const currentIntent = getCashfreeIntent(intent.orderId);
-    if (currentIntent && currentIntent.status === 'paid') {
-      return {
-        status: 'paid',
-        payment: {
-          amount: currentIntent.amount,
-          method: 'cashfree',
-          reference: currentIntent.paymentReference
-        },
-        booking: db.getBookingById(booking.id)
-      };
+  for (let row = 0; row < size; row += 1) {
+    for (let col = 0; col < size; col += 1) {
+      if (isFinderCell(row, col) || isCenterBadge(row, col)) continue;
+      const idx = row * size + col;
+      const byte = seed[idx % seed.length];
+      if (((byte >> (idx % 8)) & 1) === 1) {
+        const x = quietZone + col * moduleSize;
+        const y = quietZone + row * moduleSize;
+        rects.push(`<rect x="${x}" y="${y}" width="${moduleSize}" height="${moduleSize}" rx="1.5" fill="#1e293b"/>`);
+      }
     }
-    throw new cashfreeGateway.CashfreeError(result.error, result.status);
   }
 
-  const now = new Date().toISOString();
-  db.updatePaymentIntent(intent.orderId, {
-    status: 'paid',
-    gatewayStatus: 'SUCCESS',
-    paymentReference: String(payment.cf_payment_id),
-    paidAt: now,
-    updatedAt: now
-  });
-  return {
-    status: 'paid',
-    payment: { amount: intent.amount, method: 'cashfree', reference: String(payment.cf_payment_id) },
-    booking: result.data
-  };
+  const badgeX = quietZone + 5 * moduleSize;
+  const badgeY = quietZone + 8 * moduleSize;
+  const svg = [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalSize} ${totalSize}" width="260" height="260" role="img" aria-label="Demo payment graphic only; not scannable">`,
+    `<rect width="${totalSize}" height="${totalSize}" rx="14" fill="#ffffff"/>`,
+    ...rects,
+    `<rect x="${badgeX}" y="${badgeY}" width="110" height="50" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="3"/>`,
+    `<text x="${totalSize / 2}" y="${badgeY + 26}" text-anchor="middle" font-family="Arial,sans-serif" font-size="18" font-weight="800" fill="#92400e">DEMO</text>`,
+    `<text x="${totalSize / 2}" y="${badgeY + 41}" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" font-weight="700" fill="#b45309">NOT PAYABLE</text>`,
+    '</svg>'
+  ].join('');
+  return `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`;
 }
 
-async function synchronizeCashfreeOrder(intent) {
-  const order = await cashfreeGateway.getOrder(intent.orderId);
-  assertCashfreeOrderMatches(intent, order);
-  if (order.order_status !== 'PAID') {
-    const status = ['EXPIRED', 'TERMINATED'].includes(order.order_status) ? 'expired' : 'pending';
-    if (status === 'expired') {
-      db.updatePaymentIntent(intent.orderId, {
-        status,
-        gatewayStatus: order.order_status,
-        updatedAt: new Date().toISOString()
-      });
-    }
-    return { status, gatewayStatus: order.order_status };
-  }
-
-  const response = await cashfreeGateway.getOrderPayments(intent.orderId);
-  const payments = Array.isArray(response) ? response : response.data;
-  const successfulPayment = Array.isArray(payments)
-    ? payments.find(payment => payment.payment_status === 'SUCCESS')
-    : null;
-  if (!successfulPayment) return { status: 'pending', gatewayStatus: order.order_status };
-  return finalizeCashfreePayment(intent, successfulPayment);
-}
-
-function publicCashfreeOrder(intent) {
-  return {
-    orderId: intent.orderId,
-    paymentSessionId: intent.paymentSessionId,
-    amount: intent.amount,
-    currency: 'INR',
-    environment: 'sandbox',
-    expiresAt: intent.expiresAt
-  };
-}
-
-exports.createCashfreeOrder = async (req, res) => {
+exports.createDemoQrPayment = (req, res) => {
   const bookingId = String((req.body || {}).bookingId || '');
   const booking = db.getBookingById(bookingId);
   if (!booking || booking.customerId !== req.user.userId) {
-    return res.status(404).json({ success: false, error: 'Completed booking not found for this customer.' });
+    return res.status(404).json({ success: false, error: 'Booking not found for this customer.' });
   }
-  if (!BOOKING_ID_PATTERN.test(bookingId) || booking.status !== 'completed') {
-    return res.status(409).json({ success: false, error: 'Payment is available only for a completed service.' });
+  if (booking.status !== 'completed') {
+    return res.status(409).json({ success: false, error: 'Payment is available only after service completion.' });
   }
   if (['paid', 'demo_paid'].includes(booking.paymentStatus)) {
     return res.status(409).json({ success: false, error: 'This booking has already been paid.' });
@@ -357,148 +291,84 @@ exports.createCashfreeOrder = async (req, res) => {
     return res.status(409).json({ success: false, error: 'The final invoice amount is invalid.' });
   }
 
-  try {
-    const customerAccount = db.getCustomerById(req.user.userId);
-    if (!customerAccount) {
-      return res.status(404).json({ success: false, error: 'Customer profile not found.' });
-    }
-    const customer = getCashfreeCustomerDetails(customerAccount);
-    const now = Date.now();
-    const matchingIntents = (db.data.paymentIntents || []).filter(payment =>
-      payment.gateway === 'cashfree' && payment.bookingId === bookingId &&
-      Number(payment.amountPaise) === amountPaise &&
-      ['creating', 'pending'].includes(payment.status)
-    );
-    let intent = matchingIntents.find(payment =>
-      !payment.expiresAt || Date.parse(payment.expiresAt) > now
-    );
-    if (!intent && matchingIntents.length) {
-      const staleIntent = matchingIntents[0];
-      db.updatePaymentIntent(staleIntent.id, {
-        status: 'expired',
-        gatewayStatus: 'EXPIRED',
-        updatedAt: new Date().toISOString()
-      });
-    }
-
-    if (intent && intent.status === 'pending' && intent.paymentSessionId) {
-      return res.status(200).json({ success: true, status: 'pending', data: publicCashfreeOrder(intent) });
-    }
-    if (intent && intent.status === 'pending') {
-      intent = db.updatePaymentIntent(intent.id, { status: 'creating' });
-    }
-
-    if (!intent) {
-      const orderId = `fx_${Date.now().toString(36)}_${crypto.randomBytes(10).toString('hex')}`;
-      const expiresAt = new Date(Date.now() + 20 * 60 * 1000).toISOString();
-      intent = db.addPaymentIntent({
-        id: orderId,
-        orderId,
-        gateway: 'cashfree',
-        bookingId,
-        amount,
-        amountPaise,
-        idempotencyKey: crypto.randomUUID(),
-        status: 'creating',
-        expiresAt,
-        createdAt: new Date().toISOString()
-      });
-      if (!intent) {
-        return res.status(409).json({ success: false, error: 'Could not create a unique Cashfree order.' });
-      }
-    }
-
-    const order = await cashfreeGateway.createOrder({
-      orderId: intent.orderId,
-      amount: intent.amount,
-      customer,
+  let intent = (db.data.paymentIntents || []).find(payment =>
+    payment.gateway === 'demo_qr' && payment.bookingId === bookingId &&
+    payment.status === 'created' && payment.amountPaise === amountPaise
+  );
+  const isNew = !intent;
+  if (isNew) {
+    intent = {
+      id: `demo_${crypto.randomBytes(12).toString('hex')}`,
+      gateway: 'demo_qr',
       bookingId,
-      idempotencyKey: intent.idempotencyKey,
-      expiresAt: intent.expiresAt
-    });
-    if (order.order_id !== intent.orderId ||
-        Number(order.order_amount) !== amount ||
-        order.order_currency !== 'INR' ||
-        !order.payment_session_id) {
-      db.updatePaymentIntent(intent.orderId, {
-        status: 'failed',
-        gatewayStatus: 'invalid_order_response',
-        updatedAt: new Date().toISOString()
-      });
-      throw new cashfreeGateway.CashfreeError('Cashfree did not return a valid payment session for this invoice.');
-    }
-
-    intent = db.updatePaymentIntent(intent.orderId, {
-      status: 'pending',
-      paymentSessionId: order.payment_session_id,
-      gatewayStatus: order.order_status || 'ACTIVE',
-      expiresAt: order.order_expiry_time || intent.expiresAt,
-      updatedAt: new Date().toISOString()
-    });
-    return res.status(201).json({ success: true, status: 'pending', data: publicCashfreeOrder(intent) });
-  } catch (error) {
-    return sendGatewayError(res, error);
+      amount,
+      amountPaise,
+      status: 'created',
+      createdAt: new Date().toISOString()
+    };
+    db.addPaymentIntent(intent);
   }
+
+  const qrCode = buildDemoQrDataUrl(intent.id, bookingId, amount);
+  return res.status(isNew ? 201 : 200).json({
+    success: true,
+    data: {
+      intentId: intent.id,
+      bookingId,
+      amount,
+      currency: 'INR',
+      qrCode,
+      demoOnly: true
+    }
+  });
 };
 
-exports.verifyCashfreePayment = async (req, res) => {
-  const bookingId = String((req.body || {}).bookingId || '');
-  const orderId = String((req.body || {}).orderId || '');
-  if (!BOOKING_ID_PATTERN.test(bookingId) || !orderId) {
-    return res.status(400).json({ success: false, error: 'A booking ID and Cashfree order ID are required.' });
-  }
-  const booking = db.getBookingById(bookingId);
-  const intent = getCashfreeIntent(orderId);
-  if (!booking || booking.customerId !== req.user.userId || !intent || intent.bookingId !== bookingId) {
-    return res.status(404).json({ success: false, error: 'Payment order not found for this customer.' });
+exports.confirmDemoQrPayment = (req, res) => {
+  const intentId = String(req.params.intentId || '');
+  const intent = db.getPaymentIntent(intentId);
+  if (!intent || intent.gateway !== 'demo_qr') {
+    return res.status(404).json({ success: false, error: 'Demo payment request not found.' });
   }
 
-  if (intent.status === 'paid' && booking.paymentStatus === 'paid') {
+  const booking = db.getBookingById(intent.bookingId);
+  if (!booking || booking.customerId !== req.user.userId) {
+    return res.status(404).json({ success: false, error: 'Booking not found for this customer.' });
+  }
+  if (intent.status === 'paid' && booking.paymentReference === intent.id) {
     return res.status(200).json({
       success: true,
       status: 'paid',
-      payment: { amount: intent.amount, method: 'cashfree', reference: intent.paymentReference },
+      payment: { amount: intent.amount, method: 'demo_qr', reference: intent.id },
       booking
     });
   }
-  try {
-    const result = await synchronizeCashfreeOrder(intent);
-    return res.status(200).json({ success: true, ...result });
-  } catch (error) {
-    return sendGatewayError(res, error);
+  if (booking.status !== 'completed' || ['paid', 'demo_paid'].includes(booking.paymentStatus) ||
+      Number(booking.totalAmount) !== Number(intent.amount) ||
+      Number(intent.amountPaise) !== Math.round(Number(booking.totalAmount) * 100)) {
+    return res.status(409).json({ success: false, error: 'This demo payment no longer matches an unpaid invoice.' });
   }
-};
-
-exports.handleCashfreeWebhook = async (req, res) => {
-  const signature = req.get('x-webhook-signature');
-  const timestamp = req.get('x-webhook-timestamp');
-  try {
-    if (!cashfreeGateway.verifyWebhookSignature(signature, timestamp, req.rawBody)) {
-      return res.status(401).json({ success: false, error: 'Invalid Cashfree webhook signature.' });
-    }
-  } catch (error) {
-    return sendGatewayError(res, error);
+  if (intent.status !== 'created') {
+    return res.status(409).json({ success: false, error: 'This demo payment request is no longer active.' });
   }
 
-  const event = req.body || {};
-  if (event.type !== 'PAYMENT_SUCCESS_WEBHOOK') {
-    return res.status(200).json({ success: true, ignored: true });
+  const result = db.recordBookingPayment(booking.id, {
+    amount: intent.amount,
+    method: 'demo_qr',
+    reference: intent.id
+  });
+  if (!result.success) {
+    return res.status(result.status || 409).json({ success: false, error: result.error });
   }
-  const order = event.data && event.data.order;
-  const payment = event.data && event.data.payment;
-  const orderId = String((order || {}).order_id || '');
-  const intent = getCashfreeIntent(orderId);
-  if (!intent) {
-    console.warn('Cashfree webhook received for an unknown order:', orderId);
-    return res.status(200).json({ success: true, ignored: true });
-  }
-
-  try {
-    assertCashfreeOrderMatches(intent, order);
-    const result = finalizeCashfreePayment(intent, payment || {});
-    return res.status(200).json({ success: true, status: result.status });
-  } catch (error) {
-    console.error('Cashfree webhook could not be applied:', error.message);
-    return sendGatewayError(res, error);
-  }
+  db.updatePaymentIntent(intent.id, {
+    status: 'paid',
+    paymentReference: intent.id,
+    paidAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  });
+  return res.status(200).json({
+    success: true,
+    status: 'paid',
+    payment: { amount: intent.amount, method: 'demo_qr', reference: intent.id },
+    booking: result.data
+  });
 };

@@ -239,7 +239,7 @@
           if (b.status === 'completed') {
             const paymentAction = ['paid', 'demo_paid'].includes(b.paymentStatus)
               ? '<span class="badge-fixup badge-success"><i class="fa-solid fa-check"></i> Paid</span>'
-              : `<a class="btn-fixup btn-primary-fixup btn-sm" href="payment.html?bookingId=${encodeURIComponent(b.id)}"><i class="fa-solid fa-credit-card"></i> Pay ₹${Number(b.totalAmount) || 0}</a>`;
+              : `<a class="btn-fixup btn-primary-fixup btn-sm" href="payment.html?bookingId=${encodeURIComponent(b.id)}"><i class="fa-solid fa-flask"></i> Demo pay ₹${Number(b.totalAmount) || 0}</a>`;
             const reviewAction = b.rating
               ? `<span class="badge-fixup badge-info"><i class="fa-solid fa-star"></i> Rated ${b.rating}/5</span>`
               : `<button class="btn-fixup btn-secondary-fixup btn-sm" data-review-booking="${b.id}"><i class="fa-solid fa-star text-warning"></i> Rate &amp; Review</button>`;
@@ -293,7 +293,7 @@
               </div>
               <div>
                 ${actionBlock}
-                ${b.paymentReference ? `<div style="font-size:.76rem;color:var(--text-muted);margin-top:5px;">Payment · ${escapeHtml((b.paymentMethod || 'gateway').toUpperCase())} · ${escapeHtml(b.paymentReference)}</div>` : ''}
+                ${b.paymentReference ? `<div style="font-size:.76rem;color:var(--text-muted);margin-top:5px;">Demo payment · ${escapeHtml((b.paymentMethod || 'demo').toUpperCase())} · ${escapeHtml(b.paymentReference)}</div>` : ''}
               </div>
             </div>
           </div>

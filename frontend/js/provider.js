@@ -490,7 +490,7 @@
         renderAssignedJobs(pro);
         window.FixupToast.show(
           'Final bill sent to customer',
-          `Invoice total: ${formatAmount(updatedBooking.totalAmount)}. The customer can now pay through Cashfree Sandbox checkout.`,
+          `Invoice total: ${formatAmount(updatedBooking.totalAmount)}. The customer can now use the demo payment checkout.`,
           'success',
           7000
         );

@@ -352,7 +352,7 @@ class Database {
     if (['paid', 'demo_paid'].includes(booking.paymentStatus)) {
       return { success: false, status: 409, error: 'This booking has already been paid.' };
     }
-    if (!payment || !['razorpay', 'cashfree'].includes(payment.method) || !payment.reference ||
+    if (!payment || !['razorpay', 'demo_qr'].includes(payment.method) || !payment.reference ||
         Number(payment.amount) !== Number(booking.totalAmount)) {
       return { success: false, status: 400, error: 'Payment details do not match the booking.' };
     }

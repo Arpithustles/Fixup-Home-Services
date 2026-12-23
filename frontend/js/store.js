@@ -1229,7 +1229,7 @@
 
     recordBookingPayment(bookingId, payment) {
       const booking = this.getBookingById(bookingId);
-      const methods = ['razorpay', 'cashfree'];
+      const methods = ['razorpay', 'demo_qr'];
       if (!booking) return { success: false, message: 'Booking not found.' };
       const session = this.getSession();
       if (!session || session.role !== 'CUSTOMER' || session.userId !== booking.customerId) {

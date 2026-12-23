@@ -133,18 +133,18 @@
     return body.data;
   }
 
-  async function createCashfreeOrder(bookingId) {
-    const body = await request('/api/payments/cashfree/create', {
+  async function createDemoQrPayment(bookingId) {
+    const body = await request('/api/payments/demo/qr', {
       method: 'POST',
       body: JSON.stringify({ bookingId })
     });
-    return body;
+    return body.data;
   }
 
-  async function verifyCashfreePayment(bookingId, orderId) {
-    return request('/api/payments/cashfree/verify', {
+  async function confirmDemoQrPayment(intentId) {
+    return request(`/api/payments/demo/confirm/${encodeURIComponent(intentId)}`, {
       method: 'POST',
-      body: JSON.stringify({ bookingId, orderId })
+      body: JSON.stringify({})
     });
   }
 
@@ -237,8 +237,8 @@
     updateBookingStatus: (bookingId, status) => updateBooking(bookingId, 'status', { status }),
     finalizeInvoice,
     submitReview,
-    createCashfreeOrder,
-    verifyCashfreePayment,
+    createDemoQrPayment,
+    confirmDemoQrPayment,
     createPaymentLink,
     verifyPayment,
     updateDutyStatus: (providerId, status) => updateProvider(`/api/providers/${encodeURIComponent(providerId)}/duty`, { status }),

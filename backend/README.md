@@ -54,18 +54,17 @@ npm run dev
 | `PATCH` | `/api/bookings/:id/assign` | Reassign a technician to a booking |
 | `POST` | `/api/bookings/:id/review` | Submit a 1–5 star review for a completed, unrated booking |
 
-### ✉️ Email Verification & Cashfree Sandbox Checkout
+### ✉️ Email Verification & Free Demo Checkout
 | Method | Endpoint | Description |
 |---|---|---|
 | `POST` | `/api/auth/verification/send` | Send a short-lived email verification code |
 | `POST` | `/api/auth/verification/verify` | Verify a code (maximum three attempts) |
-| `POST` | `/api/payments/cashfree/create` | Create or resume a Cashfree Sandbox order for a completed invoice |
-| `POST` | `/api/payments/cashfree/verify` | Verify order and payment status directly with Cashfree |
-| `POST` | `/api/payments/cashfree/webhook` | Receive payment events after validating the Cashfree signature |
+| `POST` | `/api/payments/demo/qr` | Create or reuse a simulated demo checkout request for a completed invoice |
+| `POST` | `/api/payments/demo/confirm/:intentId` | Record a simulated demo payment after verifying ownership and invoice amount |
 
 For SMTP delivery, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and optionally `SMTP_FROM` in the environment. Unconfigured non-production mode logs a demo OTP and returns it for the local demo; production mode fails instead of pretending an email was sent.
 
-For Cashfree Sandbox checkout, set `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`, `CASHFREE_API_VERSION`, and the public HTTPS `APP_BASE_URL` in Railway's service variables. Register `https://<your-public-domain>/api/payments/cashfree/webhook` as the payment-success webhook URL in Cashfree. Keep credentials server-side and never commit populated `.env` values. Cashfree's hosted checkout is UPI-only; the backend verifies the final amount and payment status before recording payment or provider earnings.
+The default customer checkout is a free, clearly labelled simulation using a non-scannable demo SVG graphic — no payment gateway account, credentials, or real UPI payment are required. The backend verifies booking ownership, completion status, and exact invoice amount before recording payment or crediting provider earnings. Legacy Razorpay-shaped mock routes (`/api/payments/razorpay/*`) remain preserved for compatibility and testing.
 
 ### ⚡ Admin & Telemetrics Endpoints
 | Method | Endpoint | Description |

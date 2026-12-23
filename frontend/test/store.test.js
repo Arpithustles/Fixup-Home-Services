@@ -96,8 +96,8 @@ test('provider final invoice includes extra costs and is locked after completion
   store.setSession(store.data.customers.find(customer => customer.id === 'cust-201'), 'CUSTOMER');
   const payment = store.recordBookingPayment('invoice-test', {
     amount: 575.5,
-    method: 'cashfree',
-    reference: 'cashfree-payment-test'
+    method: 'demo_qr',
+    reference: 'demo-payment-test'
   });
   assert.equal(payment.success, true);
   assert.equal(booking.paymentStatus, 'paid');

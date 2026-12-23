@@ -23,13 +23,7 @@ const FRONTEND_ROOT = path.join(PROJECT_ROOT, 'frontend');
 
 // Middleware
 app.use(cors());
-app.use(express.json({
-  verify(req, res, buffer) {
-    if (req.originalUrl.split('?')[0] === '/api/payments/cashfree/webhook') {
-      req.rawBody = Buffer.from(buffer);
-    }
-  }
-}));
+app.use(express.json());
 
 // Request Logger
 app.use((req, res, next) => {
@@ -75,8 +69,8 @@ app.get('/api', (req, res) => {
       providerSearch: '/api/providers/search?latitude=28.5355&longitude=77.391&radiusKm=5',
       bookings: '/api/bookings',
       emailVerification: '/api/auth/verification/send',
-      cashfreeSandboxCheckout: '/api/payments/cashfree/create',
-      cashfreeSandboxVerify: '/api/payments/cashfree/verify',
+      demoQrCheckout: '/api/payments/demo/qr',
+      demoPaymentConfirm: '/api/payments/demo/confirm/:intentId',
       adminMetrics: '/api/admin/metrics',
       health: '/api/health'
     }

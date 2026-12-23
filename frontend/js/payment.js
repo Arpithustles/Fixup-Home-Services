@@ -1,5 +1,5 @@
 /**
- * Cashfree Sandbox checkout for completed service invoices.
+ * Simulated QR checkout for completed service invoices.
  */
 
 (function () {
@@ -19,34 +19,11 @@
     maximumFractionDigits: 2
   })}`;
 
-  let cashfreeSdkPromise;
-
-  function loadCashfreeSdk() {
-    if (typeof window.Cashfree === 'function') return Promise.resolve();
-    if (!cashfreeSdkPromise) {
-      cashfreeSdkPromise = new Promise((resolve, reject) => {
-        const script = document.createElement('script');
-        script.src = 'https://sdk.cashfree.com/js/v3/cashfree.js';
-        script.async = true;
-        script.onload = () => typeof window.Cashfree === 'function'
-          ? resolve()
-          : reject(new Error('Cashfree checkout could not be initialized.'));
-        script.onerror = () => reject(new Error('Cashfree checkout could not be loaded.'));
-        document.head.appendChild(script);
-      }).catch(error => {
-        cashfreeSdkPromise = null;
-        throw error;
-      });
-    }
-    return cashfreeSdkPromise;
-  }
-
   document.addEventListener('DOMContentLoaded', async () => {
     const mount = document.getElementById('paymentPageContent');
     const session = window.FixupStore.getSession();
     const params = new URLSearchParams(window.location.search);
     const bookingId = params.get('bookingId');
-    const returnedOrderId = params.get('cashfreeOrderId');
 
     function showMessage(title, message, action) {
       mount.innerHTML = `
@@ -91,7 +68,7 @@
       showMessage('Payment not due yet', 'Payment becomes available after the provider generates the final bill.');
       return;
     }
-    if (booking.paymentStatus === 'paid') {
+    if (['paid', 'demo_paid'].includes(booking.paymentStatus)) {
       showMessage(
         'This service is already paid',
         `Payment reference: ${booking.paymentReference || 'Recorded'}`,
@@ -117,24 +94,19 @@
       mount.innerHTML = `
         <section class="card-fixup" style="padding:28px;text-align:center;">
           <div style="font-size:2.5rem;color:var(--success);margin-bottom:12px;"><i class="fa-solid fa-circle-check"></i></div>
-          <span class="badge-fixup badge-success">CASHFREE SANDBOX</span>
-          <h1 style="font-size:1.6rem;font-weight:800;margin:10px 0 8px;">Payment confirmed</h1>
-          <p style="color:var(--text-muted);">Cashfree verified payment for booking ${escapeHtml(booking.id)}.</p>
-          <p style="margin:14px 0 22px;"><strong>${formatAmount(payment.amount)}</strong> · UPI · ${escapeHtml(payment.reference)}</p>
-          <p style="font-size:.82rem;color:var(--text-muted);margin-bottom:18px;">Sandbox mode: no real money was charged.</p>
+          <span class="badge-fixup badge-success">DEMO PAYMENT COMPLETE</span>
+          <h1 style="font-size:1.6rem;font-weight:800;margin:10px 0 8px;">Payment recorded</h1>
+          <p style="color:var(--text-muted);">The demo checkout recorded a simulated payment for booking ${escapeHtml(booking.id)}. No money moved.</p>
+          <p style="margin:14px 0 22px;"><strong>${formatAmount(payment.amount)}</strong> · Simulated · ${escapeHtml(payment.reference)}</p>
           <a class="btn-fixup btn-primary-fixup btn-sm" href="bookings.html">Back to my bookings</a>
         </section>
       `;
     }
 
-    function renderCheckout(order) {
-      if (order.status === 'paid' && order.payment) {
-        renderPaid(order.payment, order.booking);
-        return;
-      }
-      const paymentOrder = order.data;
-      if (!paymentOrder?.paymentSessionId || paymentOrder.amount !== total) {
-        showMessage('Checkout unavailable', 'Cashfree did not return a valid payment session for this invoice.');
+    function renderDemoCheckout(paymentIntent) {
+      if (!paymentIntent.qrCode || !paymentIntent.intentId || Number(paymentIntent.amount) !== total ||
+          paymentIntent.demoOnly !== true) {
+        showMessage('Demo checkout unavailable', 'The demo payment service returned an invalid request.');
         return;
       }
 
@@ -142,9 +114,9 @@
         <section class="card-fixup" style="padding:28px;">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:18px;">
             <div>
-              <span class="badge-fixup badge-primary"><i class="fa-solid fa-shield-halved"></i> CASHFREE SANDBOX</span>
-              <h1 style="font-size:1.6rem;font-weight:900;margin:10px 0 5px;">Pay your final invoice</h1>
-              <p style="color:var(--text-muted);">Complete your UPI payment securely in Cashfree checkout.</p>
+              <span class="badge-fixup badge-primary"><i class="fa-solid fa-flask"></i> FIXUP DEMO CHECKOUT</span>
+              <h1 style="font-size:1.6rem;font-weight:900;margin:10px 0 5px;">Review your final invoice</h1>
+              <p style="color:var(--text-muted);">Free simulated checkout for demonstration only — no gateway account, UPI app, or real payment required.</p>
             </div>
             <div style="text-align:right;">
               <span style="font-size:.76rem;color:var(--text-muted);font-weight:700;">AMOUNT DUE</span>
@@ -172,66 +144,39 @@
             </div>
           </div>
 
-          <div role="note" style="padding:12px 14px;background:var(--warning-light);color:var(--text-secondary);border-radius:var(--radius-md);font-size:.88rem;margin:16px 0;">
-            Cashfree Sandbox is for testing only. No real money is charged.
+          <div style="display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:20px;border:1px solid var(--border-color);border-radius:var(--radius-md);">
+            <img src="${escapeHtml(paymentIntent.qrCode)}" alt="Demo QR visual only; it cannot accept payment" width="240" height="240" style="display:block;width:min(240px,100%);height:auto;background:#fff;padding:8px;border-radius:12px;">
+            <strong style="margin-top:12px;">Demo QR — not payable</strong>
+            <span style="font-size:.8rem;color:var(--text-muted);">Reference ${escapeHtml(paymentIntent.intentId)}</span>
           </div>
-          <button type="button" id="startCashfreeCheckout" class="btn-fixup btn-primary-fixup" style="width:100%;">
-            Continue to Cashfree · ${formatAmount(total)}
+
+          <div role="note" style="padding:12px 14px;background:var(--warning-light);color:var(--text-secondary);border-radius:var(--radius-md);font-size:.88rem;margin:16px 0;">
+            This QR is not a UPI payment code. Do not scan it with a banking app. No bank, UPI app, or payment provider is contacted, and no money moves.
+          </div>
+          <button type="button" id="simulateDemoPayment" class="btn-fixup btn-primary-fixup" style="width:100%;">
+            Simulate successful payment · ${formatAmount(total)}
           </button>
-          <button type="button" id="checkCashfreePayment" class="btn-fixup btn-secondary-fixup btn-sm" style="width:100%;margin-top:10px;">
-            I have completed payment — check status
-          </button>
-          <p id="cashfreeStatus" role="status" style="text-align:center;font-size:.82rem;color:var(--text-muted);margin:10px 0 0;">
-            Order ${escapeHtml(paymentOrder.orderId)} · UPI only
-          </p>
+          <p style="text-align:center;font-size:.78rem;color:var(--text-muted);margin:10px 0 0;">Only use this button to demonstrate the booking flow.</p>
         </section>
       `;
 
-      document.getElementById('startCashfreeCheckout').addEventListener('click', async event => {
+      document.getElementById('simulateDemoPayment').addEventListener('click', async event => {
         const button = event.currentTarget;
         button.disabled = true;
-        button.textContent = 'Opening secure checkout…';
+        button.textContent = 'Recording simulated payment…';
         try {
-          await loadCashfreeSdk();
-          const cashfree = window.Cashfree({ mode: 'sandbox' });
-          await cashfree.checkout({
-            paymentSessionId: paymentOrder.paymentSessionId,
-            redirectTarget: '_self'
-          });
-        } catch (error) {
-          button.disabled = false;
-          button.textContent = `Continue to Cashfree · ${formatAmount(total)}`;
-          window.FixupToast.show('Checkout could not open', error.message || 'Please try again.', 'danger');
-        }
-      });
-
-      const status = document.getElementById('cashfreeStatus');
-      loadCashfreeSdk()
-        .then(() => {
-          status.textContent = `Order ${paymentOrder.orderId} · UPI ready`;
-        })
-        .catch(error => {
-          status.textContent = error.message;
-        });
-
-      document.getElementById('checkCashfreePayment').addEventListener('click', async event => {
-        const button = event.currentTarget;
-        const status = document.getElementById('cashfreeStatus');
-        button.disabled = true;
-        status.textContent = 'Checking payment status with Cashfree…';
-        try {
-          const result = await window.FixupApi.verifyCashfreePayment(booking.id, paymentOrder.orderId);
-          if (result.status === 'paid' && result.payment) {
-            renderPaid(result.payment, result.booking);
-            return;
+          if (!window.FixupApi?.isAuthenticated()) {
+            throw new Error('Your server session expired. Sign in again before confirming payment.');
           }
-          status.textContent = result.status === 'expired'
-            ? 'This checkout session expired. Refresh this page to create a new one.'
-            : 'Payment is not confirmed yet. If you have just paid, wait a moment and check again.';
+          const result = await window.FixupApi.confirmDemoQrPayment(paymentIntent.intentId);
+          if (!result.success || result.status !== 'paid' || !result.payment || !result.booking) {
+            throw new Error('The demo checkout did not record this payment.');
+          }
+          renderPaid(result.payment, result.booking);
         } catch (error) {
-          status.textContent = error.message;
-        } finally {
           button.disabled = false;
+          button.textContent = `Simulate successful payment · ${formatAmount(total)}`;
+          window.FixupToast.show('Demo payment not recorded', error.message, 'danger');
         }
       });
     }
@@ -239,25 +184,18 @@
     mount.innerHTML = `
       <section class="card-fixup" style="padding:28px;text-align:center;">
         <i class="fa-solid fa-spinner fa-spin" style="font-size:2rem;color:var(--primary);"></i>
-        <p style="margin-top:12px;color:var(--text-muted);">Preparing secure Cashfree checkout…</p>
+        <p style="margin-top:12px;color:var(--text-muted);">Preparing demo checkout…</p>
       </section>
     `;
     try {
       if (!window.FixupApi?.isAuthenticated()) {
-        throw new Error('Sign in to your customer account to open the payment checkout.');
+        throw new Error('Sign in to your customer account to open the demo checkout.');
       }
-      if (returnedOrderId) {
-        const verification = await window.FixupApi.verifyCashfreePayment(booking.id, returnedOrderId);
-        if (verification.status === 'paid' && verification.payment) {
-          renderPaid(verification.payment, verification.booking);
-          return;
-        }
-      }
-      const order = await window.FixupApi.createCashfreeOrder(booking.id);
-      renderCheckout(order);
+      const paymentIntent = await window.FixupApi.createDemoQrPayment(booking.id);
+      renderDemoCheckout(paymentIntent);
     } catch (error) {
       showMessage(
-        'Cashfree checkout unavailable',
+        'Demo checkout unavailable',
         error.message,
         '<a class="btn-fixup btn-secondary-fixup btn-sm" href="bookings.html">Back to bookings</a>'
       );
