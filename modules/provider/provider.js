@@ -18,6 +18,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const proKycBadge = document.getElementById('proKycBadge');
   const proRatingText = document.getElementById('proRatingText');
   const dutyToggle = document.getElementById('dutyToggle');
+  const emergencyProviderToggle = document.getElementById('emergencyProviderToggle');
+  const emergencyProviderStatus = document.getElementById('emergencyProviderStatus');
   const proStatusDot = document.getElementById('proStatusDot');
 
   // KPI Elements
@@ -29,6 +31,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const jobRadarContainer = document.getElementById('jobRadarContainer');
   const activeJobsContainer = document.getElementById('activeJobsContainer');
   const completedJobsTableBody = document.getElementById('completedJobsTableBody');
+  let visibleEmergencyIds = new Set();
 
   // Register Modal Elements
   const proRegisterModal = document.getElementById('proRegisterModal');
@@ -81,6 +84,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (proNameText) proNameText.textContent = pro.name;
     if (proCategoryBadge) proCategoryBadge.textContent = `${pro.badge || pro.serviceCategory} • ${pro.experienceYears} Yrs Exp`;
     if (proRatingText) proRatingText.textContent = `${pro.rating} ★`;
+    if (emergencyProviderToggle) emergencyProviderToggle.checked = pro.emergencyProvider === true;
+    if (emergencyProviderStatus) {
+      emergencyProviderStatus.textContent = pro.emergencyProvider === true
+        ? `Emergency service provider • ${pro.serviceCategory}`
+        : 'Not an emergency service provider';
+    }
 
     // KYC Status Badge
     if (proKycBadge) {
@@ -120,6 +129,24 @@ document.addEventListener('DOMContentLoaded', () => {
     );
   });
 
+  emergencyProviderToggle?.addEventListener('change', () => {
+    const updated = window.FixupState.updateProviderEmergencyAvailability(currentProId, emergencyProviderToggle.checked);
+    if (!updated) {
+      emergencyProviderToggle.checked = false;
+      window.FixupToast.show('Profile not updated', 'Refresh the page and try changing your emergency availability again.', 'warning');
+      return;
+    }
+    loadCurrentProvider();
+    renderJobRadar();
+    window.FixupToast.show(
+      updated.emergencyProvider ? 'Emergency availability enabled' : 'Emergency availability disabled',
+      updated.emergencyProvider
+        ? `Priority requests for ${updated.serviceCategory} can now appear in your radar.`
+        : 'Priority emergency requests will no longer appear in your radar.',
+      updated.emergencyProvider ? 'success' : 'info'
+    );
+  });
+
   // --- Render Incoming Job Radar ---
   function renderJobRadar() {
     if (!jobRadarContainer) return;
@@ -139,10 +166,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Find pending bookings in this pro's category or unassigned
     const bookings = window.FixupState.getBookings();
-    const radarLeads = bookings.filter(b => 
-      b.status === 'pending' && 
-      (b.category.toLowerCase() === pro.serviceCategory.toLowerCase() || !b.providerId)
+    const radarLeads = bookings.filter(b =>
+      b.status === 'pending' &&
+      (b.isEmergency
+        ? pro.emergencyProvider === true &&
+          pro.kycStatus === 'verified' &&
+          b.category.toLowerCase() === pro.serviceCategory.toLowerCase() &&
+          (b.providerCandidateIds || []).includes(pro.id)
+        : b.category.toLowerCase() === pro.serviceCategory.toLowerCase() && !b.providerId)
     );
+    const newEmergencyLeads = radarLeads.filter(b =>
+      b.isEmergency && !visibleEmergencyIds.has(b.id)
+    );
+    newEmergencyLeads.forEach(b => {
+      window.FixupToast.show('New priority emergency request', `${b.category} request ${b.id} is waiting in your radar.`, 'warning', 7000);
+    });
+    visibleEmergencyIds = new Set(radarLeads.filter(b => b.isEmergency).map(b => b.id));
 
     if (radarLeads.length === 0) {
       jobRadarContainer.innerHTML = `
@@ -171,10 +210,13 @@ document.addEventListener('DOMContentLoaded', () => {
           <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px;">
             <div>
               <span class="fx-badge fx-badge-blue">${b.id}</span>
-              ${b.isEmergency ? '<span class="fx-badge fx-badge-red" style="margin-left: 6px;"><i class="fa-solid fa-triangle-exclamation"></i> Emergency Rush</span>' : ''}
+              ${b.isEmergency ? '<span class="fx-badge fx-badge-red" style="margin-left: 6px;"><i class="fa-solid fa-triangle-exclamation"></i> PRIORITY EMERGENCY</span>' : ''}
               <h4 style="font-size: 1.2rem; font-weight: 800; margin-top: 6px;">${b.serviceName}</h4>
               <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 6px;">
-                <i class="fa-solid fa-location-dot text-danger"></i> ${b.customerAddress}
+                <i class="fa-solid fa-location-dot text-danger"></i>
+                ${b.isEmergency && Number.isFinite(Number(b.latitude)) && Number.isFinite(Number(b.longitude))
+                  ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.latitude + ',' + b.longitude)}" target="_blank" rel="noopener noreferrer">Open emergency location</a>`
+                  : b.customerAddress}
               </p>
               <div style="font-size: 0.84rem; color: var(--text-secondary);">
                 <strong>Client:</strong> ${b.customerName} | <strong>Scheduled:</strong> ${b.date} (${b.timeSlot})
@@ -203,7 +245,12 @@ document.addEventListener('DOMContentLoaded', () => {
     jobRadarContainer.querySelectorAll('.btn-accept-job').forEach(btn => {
       btn.addEventListener('click', (e) => {
         const bookingId = e.currentTarget.dataset.id;
-        window.FixupState.assignProviderToBooking(bookingId, currentProId);
+        const assigned = window.FixupState.assignProviderToBooking(bookingId, currentProId);
+        if (!assigned) {
+          window.FixupToast.show('Request is no longer available', 'Only invited, emergency-ready providers can accept this request.', 'warning');
+          renderJobRadar();
+          return;
+        }
         window.FixupToast.show('Job Accepted!', `You are assigned to Booking ${bookingId}. Head over to Active Jobs.`, 'success');
         renderJobRadar();
         renderActiveJobs();

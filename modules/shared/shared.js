@@ -353,6 +353,17 @@ class FixupStore {
     }
   }
 
+  updateProviderEmergencyAvailability(id, isAvailable) {
+    const pro = this.getProviderById(id);
+    if (pro) {
+      pro.emergencyProvider = Boolean(isAvailable);
+      this.log('PROVIDER', `Provider ${pro.name} emergency availability ${pro.emergencyProvider ? 'enabled' : 'disabled'}`);
+      this.persist();
+      return pro;
+    }
+    return null;
+  }
+
   updateProviderKyc(id, kycStatus) {
     const pro = this.getProviderById(id);
     if (pro) {
@@ -371,6 +382,7 @@ class FixupStore {
       earningsToday: 0,
       status: 'online',
       kycStatus: 'pending',
+      emergencyProvider: false,
       ...providerData
     };
     this.state.providers.unshift(newPro);
@@ -390,18 +402,25 @@ class FixupStore {
 
   createBooking(bookingPayload) {
     const newId = 'FX-' + Math.floor(1000 + Math.random() * 9000);
-    // Auto-match best online provider in that category if available
-    const matchedPro = this.state.providers.find(
+    const matchingProviders = this.state.providers.filter(
       p => p.serviceCategory.toLowerCase() === bookingPayload.category.toLowerCase() && 
-           p.status === 'online' && p.kycStatus === 'verified'
+           p.status === 'online' &&
+           p.kycStatus === 'verified' &&
+           (!bookingPayload.isEmergency || p.emergencyProvider === true)
     );
+    const matchedPro = bookingPayload.isEmergency ? null : matchingProviders[0];
 
     const booking = {
       id: newId,
       createdAt: new Date().toISOString(),
       status: matchedPro ? 'assigned' : 'pending',
       providerId: matchedPro ? matchedPro.id : null,
-      providerName: matchedPro ? matchedPro.name : 'Awaiting Match',
+      providerName: matchedPro ? matchedPro.name : bookingPayload.isEmergency
+        ? 'Priority request sent to emergency-ready providers'
+        : 'Awaiting Match',
+      ...(bookingPayload.isEmergency
+        ? { providerCandidateIds: matchingProviders.map(provider => provider.id) }
+        : {}),
       ...bookingPayload
     };
 
@@ -436,13 +455,23 @@ class FixupStore {
   assignProviderToBooking(bookingId, providerId) {
     const booking = this.getBookingById(bookingId);
     const pro = this.getProviderById(providerId);
+    if (booking && pro && booking.isEmergency &&
+        (pro.emergencyProvider !== true ||
+         !(booking.providerCandidateIds || []).includes(pro.id) ||
+         pro.serviceCategory.toLowerCase() !== String(booking.category || '').toLowerCase() ||
+         pro.status !== 'online' ||
+         pro.kycStatus !== 'verified')) {
+      return null;
+    }
     if (booking && pro) {
       booking.providerId = pro.id;
       booking.providerName = pro.name;
       booking.status = 'assigned';
       this.log('DISPATCH', `Admin assigned ${pro.name} to Booking ${bookingId}`);
       this.persist();
+      return booking;
     }
+    return null;
   }
 
   // --- Logs ---

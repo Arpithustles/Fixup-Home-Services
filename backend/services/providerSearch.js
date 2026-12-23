@@ -10,11 +10,12 @@ function distanceKm(fromLatitude, fromLongitude, toLatitude, toLongitude) {
   return EARTH_RADIUS_KM * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-function findNearbyProviders(providers, { latitude, longitude, category, radiusKm }) {
+function findNearbyProviders(providers, { latitude, longitude, category, radiusKm, emergencyOnly = false }) {
   return providers
     .filter(provider =>
       provider.status === 'online' &&
       provider.kycStatus === 'verified' &&
+      (!emergencyOnly || provider.emergencyProvider === true) &&
       Number.isFinite(Number(provider.latitude)) &&
       Number.isFinite(Number(provider.longitude)) &&
       (!category || String(provider.serviceCategory).toLowerCase() === category.toLowerCase())

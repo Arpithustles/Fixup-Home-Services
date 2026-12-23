@@ -33,6 +33,16 @@
         </div>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; font-size: 0.92rem;">
+          <div style="grid-column: 1 / -1; padding: 16px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-surface-secondary);">
+            <label for="proEmergencyToggle" style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer;">
+              <input type="checkbox" id="proEmergencyToggle" style="margin-top: 4px; accent-color: var(--danger);">
+              <span>
+                <strong>Would you like to be an emergency service provider?</strong>
+                <span style="display: block; color: var(--text-muted); margin-top: 4px;">Turn this on to receive priority requests for your service category when you are online.</span>
+                <span id="proEmergencyStatus" class="badge-fixup badge-info" style="display: inline-block; margin-top: 10px;">Not accepting emergency requests</span>
+              </span>
+            </label>
+          </div>
           <div>
             <span style="color: var(--text-muted); font-size: 0.8rem; font-weight: 700; text-transform: uppercase;">Primary Service Category</span>
             <div style="font-weight: 700;" id="proProfCat">Electrical</div>
@@ -83,6 +93,31 @@
       document.getElementById('proProfPhone').textContent = pro.phone;
       document.getElementById('proProfEmail').textContent = pro.email;
       document.getElementById('proProfUpi').textContent = pro.payoutDetails?.upiId || 'Not added';
+
+      const emergencyToggle = document.getElementById('proEmergencyToggle');
+      const emergencyStatus = document.getElementById('proEmergencyStatus');
+      const updateEmergencyStatus = isAvailable => {
+        emergencyStatus.textContent = isAvailable ? 'Emergency service provider' : 'Not accepting emergency requests';
+        emergencyStatus.className = `badge-fixup ${isAvailable ? 'badge-danger' : 'badge-info'}`;
+      };
+      emergencyToggle.checked = pro.emergencyProvider === true;
+      updateEmergencyStatus(emergencyToggle.checked);
+      emergencyToggle.addEventListener('change', () => {
+        const updated = window.FixupStore.updateProviderEmergencyAvailability(session.userId, emergencyToggle.checked);
+        if (!updated) {
+          emergencyToggle.checked = false;
+          window.FixupToast.show('Profile not updated', 'Refresh the page and try changing your emergency availability again.', 'danger');
+          return;
+        }
+        updateEmergencyStatus(updated.emergencyProvider);
+        window.FixupToast.show(
+          updated.emergencyProvider ? 'Emergency availability enabled' : 'Emergency availability disabled',
+          updated.emergencyProvider
+            ? `You are listed as an emergency service provider for ${updated.serviceCategory}.`
+            : 'You will no longer receive priority emergency requests.',
+          updated.emergencyProvider ? 'success' : 'info'
+        );
+      });
     });
   </script>
 </body>

@@ -25,7 +25,137 @@
       "'": '&#39;'
     })[character]);
 
+  function initEmergencyBooking() {
+    const categorySelect = document.getElementById('bookCategory');
+    const form = document.getElementById('serviceBookingForm');
+    const locationButton = document.getElementById('useMyLocation');
+    const locationStatus = document.getElementById('locationStatus');
+    let searchPoint = null;
+
+    const serviceId = new URLSearchParams(window.location.search).get('serviceId');
+    const requestedService = serviceId && window.FixupStore.getServiceById(serviceId);
+    if (requestedService && categorySelect) categorySelect.value = requestedService.category;
+
+    locationButton?.addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        window.FixupToast.show('Location unavailable', 'This browser does not support location access.', 'warning');
+        return;
+      }
+
+      locationButton.disabled = true;
+      locationStatus.textContent = 'Getting your location…';
+      navigator.geolocation.getCurrentPosition(
+        position => {
+          searchPoint = {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude
+          };
+          locationStatus.textContent = 'Location ready. Confirm to send your priority request.';
+          locationButton.innerHTML = '<i class="fa-solid fa-location-dot"></i> Location ready';
+          locationButton.disabled = false;
+        },
+        error => {
+          locationStatus.textContent = 'Location could not be found. Allow location access and try again.';
+          locationButton.disabled = false;
+          window.FixupToast.show('Could not get location', error.message || 'Allow location access and try again.', 'warning');
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      );
+    });
+
+    form?.addEventListener('submit', event => {
+      event.preventDefault();
+
+      const session = window.FixupStore.getSession();
+      if (!session || session.role !== 'CUSTOMER') {
+        window.FixupToast.show('Customer Login Required', 'Please log into your Customer Account to request home services.', 'warning');
+        setTimeout(() => {
+          window.location.href = `${prefix}frontend/pages/login.html`;
+        }, 1200);
+        return;
+      }
+
+      if (!searchPoint) {
+        window.FixupToast.show('Location required', 'Use my location before confirming your priority request.', 'warning');
+        return;
+      }
+
+      const category = categorySelect.value;
+      const service = window.FixupStore.getServices().find(item =>
+        item.category.toLowerCase() === category.toLowerCase() && !item.subcategory
+      ) || window.FixupStore.getServices().find(item =>
+        item.category.toLowerCase() === category.toLowerCase()
+      );
+      if (!service) {
+        window.FixupToast.show('Category unavailable', 'Choose a service category and try again.', 'danger');
+        return;
+      }
+
+      const nearbyProviders = window.FixupStore.getNearbyProviders({
+        category,
+        latitude: searchPoint.latitude,
+        longitude: searchPoint.longitude,
+        radiusKm: 10,
+        isEmergency: true
+      });
+      if (!nearbyProviders.length) {
+        window.FixupToast.show(
+          'No emergency-ready professional nearby',
+          `There are no online, verified ${category} professionals who accept priority requests within 10 km.`,
+          'warning',
+          6000
+        );
+        return;
+      }
+
+      const price = window.FixupStore.calculatePrice({
+        serviceId: service.id,
+        isEmergency: true
+      });
+      const now = new Date();
+      const booking = window.FixupStore.createBooking({
+        customerId: session.userId,
+        customerName: session.name,
+        customerEmail: session.email,
+        customerPhone: session.phone || '',
+        customerAddress: `Current location (${searchPoint.latitude.toFixed(5)}, ${searchPoint.longitude.toFixed(5)})`,
+        serviceId: service.id,
+        serviceName: `${category} Emergency Support`,
+        category,
+        problemDescription: '',
+        date: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`,
+        timeSlot: 'Immediate priority response',
+        isNight: price.isNight,
+        isEmergency: true,
+        basePrice: price.base,
+        nightCharge: price.nightCharge,
+        emergencyCharge: price.emergencyCharge,
+        addons: [],
+        taxAndPlatform: price.taxAndPlatform,
+        totalAmount: price.total,
+        latitude: searchPoint.latitude,
+        longitude: searchPoint.longitude,
+        radiusKm: 10
+      });
+
+      window.FixupToast.show(
+        'Priority request sent',
+        `Request ${booking.id} has been sent to ${nearbyProviders.length} nearby, emergency-ready ${category} professional${nearbyProviders.length === 1 ? '' : 's'}.`,
+        'success',
+        6000
+      );
+      setTimeout(() => {
+        window.location.href = `${prefix}frontend/customer/dashboard.html`;
+      }, 1500);
+    });
+  }
+
   window.initBookingSystem = function (isEmergencyMode = false) {
+    if (isEmergencyMode) {
+      initEmergencyBooking();
+      return;
+    }
+
     const serviceCategorySelect = document.getElementById('bookCategory');
     const specificServiceSelect = document.getElementById('bookService');
     const addonsContainer = document.getElementById('addonsListContainer');

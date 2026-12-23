@@ -665,6 +665,15 @@
     constructor() {
       this.init();
       this.checkSessionExpiration();
+      window.addEventListener('storage', event => {
+        if (event.key !== STORAGE_KEY || !event.newValue) return;
+        try {
+          this.data = JSON.parse(event.newValue);
+          window.dispatchEvent(new CustomEvent('fixup-store-updated', { detail: this.data }));
+        } catch (error) {
+          console.error('Cross-tab store sync error:', error);
+        }
+      });
     }
 
     init() {
@@ -869,7 +878,7 @@
       return (this.data.providers || []).find(p => p.id === id);
     }
 
-    getNearbyProviders({ category, latitude, longitude, radiusKm = 10 } = {}) {
+    getNearbyProviders({ category, latitude, longitude, radiusKm = 10, isEmergency = false } = {}) {
       if (!Number.isFinite(Number(latitude)) || !Number.isFinite(Number(longitude))) return [];
       const toRadians = degrees => degrees * Math.PI / 180;
       const distanceBetween = (lat1, lon1, lat2, lon2) => {
@@ -885,6 +894,7 @@
         .filter(provider =>
           provider.status === 'online' &&
           provider.kycStatus === 'verified' &&
+          (!isEmergency || provider.emergencyProvider === true) &&
           (!category || provider.serviceCategory.toLowerCase() === category.toLowerCase()) &&
           Number.isFinite(Number(provider.latitude)) &&
           Number.isFinite(Number(provider.longitude))
@@ -906,6 +916,14 @@
         pro.status = newStatus;
         this.save();
       }
+    }
+
+    updateProviderEmergencyAvailability(id, isAvailable) {
+      const pro = this.getProviderById(id);
+      if (!pro) return null;
+      pro.emergencyProvider = Boolean(isAvailable);
+      this.save();
+      return pro;
     }
 
     updateProviderKyc(id, kycStatus) {
@@ -939,14 +957,14 @@
 
     createBooking(payload) {
       const newId = 'FX-' + Math.floor(1000 + Math.random() * 9000);
-      
-      // Auto-assign nearest verified online provider in category if available
-      const availablePro = this.getNearbyProviders({
+      const eligibleProviders = this.getNearbyProviders({
         category: payload.category,
         latitude: payload.latitude,
         longitude: payload.longitude,
-        radiusKm: payload.radiusKm || 10
-      })[0];
+        radiusKm: payload.radiusKm || 10,
+        isEmergency: Boolean(payload.isEmergency)
+      });
+      const availablePro = payload.isEmergency ? null : eligibleProviders[0];
 
       const booking = {
         id: newId,
@@ -954,11 +972,16 @@
         statusStep: availablePro ? 2 : 1, // 1: Placed, 2: Assigned
         status: availablePro ? 'assigned' : 'pending',
         providerId: availablePro ? availablePro.id : null,
-        providerName: availablePro ? availablePro.name : 'Matching Verified Pro...',
+        providerName: availablePro ? availablePro.name : payload.isEmergency
+          ? 'Priority request sent to emergency-ready providers'
+          : 'Matching Verified Pro...',
         providerPhone: availablePro ? availablePro.phone : '',
         providerEmail: availablePro ? availablePro.email : '',
         providerLatitude: availablePro ? availablePro.latitude : null,
         providerLongitude: availablePro ? availablePro.longitude : null,
+        ...(payload.isEmergency
+          ? { providerCandidateIds: eligibleProviders.map(provider => provider.id) }
+          : {}),
         ...payload,
         paymentStatus: 'unpaid',
         paymentMethod: '',

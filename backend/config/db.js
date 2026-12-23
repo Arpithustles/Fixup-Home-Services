@@ -148,6 +148,16 @@ class Database {
     return null;
   }
 
+  updateProviderEmergencyAvailability(id, isAvailable) {
+    const pro = this.getProviderById(id);
+    if (pro) {
+      pro.emergencyProvider = Boolean(isAvailable);
+      this.save();
+      return pro;
+    }
+    return null;
+  }
+
   // Bookings
   getBookings() {
     return this.data.bookings || [];
@@ -239,6 +249,15 @@ class Database {
   assignProvider(bookingId, providerId) {
     const b = this.getBookingById(bookingId);
     const pro = this.getProviderById(providerId);
+    if (b && pro && b.isEmergency &&
+        (pro.emergencyProvider !== true ||
+         !Array.isArray(b.providerCandidateIds) ||
+         !b.providerCandidateIds.includes(pro.id) ||
+         pro.serviceCategory.toLowerCase() !== String(b.category || '').toLowerCase() ||
+         pro.status !== 'online' ||
+         pro.kycStatus !== 'verified')) {
+      return null;
+    }
     if (b && pro) {
       b.providerId = pro.id;
       b.providerName = pro.name;

@@ -45,12 +45,20 @@
         return;
       }
 
-      const pro = window.FixupStore.getProviderById(session.userId) || window.FixupStore.getProviders()[0];
+      let pro = window.FixupStore.getProviderById(session.userId) || window.FixupStore.getProviders()[0];
       const mount = document.getElementById('pendingJobsMount');
 
-      function render() {
-        const bookings = window.FixupStore.getBookings();
-        const pending = bookings.filter(b => b.status === 'pending' && b.category.toLowerCase() === pro.serviceCategory.toLowerCase());
+      function render(bookings = window.FixupStore.getBookings()) {
+        const pending = bookings.filter(b =>
+          b.status === 'pending' &&
+          b.category.toLowerCase() === pro.serviceCategory.toLowerCase() &&
+          (b.isEmergency
+            ? pro.emergencyProvider === true &&
+              pro.status === 'online' &&
+              pro.kycStatus === 'verified' &&
+              (b.providerCandidateIds || []).includes(pro.id)
+            : !b.providerId)
+        );
 
         if (pending.length === 0) {
           mount.innerHTML = `
@@ -66,14 +74,17 @@
         mount.innerHTML = pending.map(b => {
           const proShare = Math.round(b.totalAmount * 0.85);
           return `
-            <div class="card-fixup" style="margin-bottom: 20px; border-left: 4px solid var(--success);">
+            <div class="card-fixup" style="margin-bottom: 20px; border-left: 4px solid ${b.isEmergency ? 'var(--danger)' : 'var(--success)'};">
               <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
                 <div>
                   <span class="badge-fixup badge-primary">${b.id}</span>
-                  ${b.isEmergency ? '<span class="badge-fixup badge-danger"><i class="fa-solid fa-bolt"></i> Emergency Rush</span>' : ''}
+                  ${b.isEmergency ? '<span class="badge-fixup badge-danger"><i class="fa-solid fa-bolt"></i> PRIORITY EMERGENCY</span>' : ''}
                   <h3 style="font-size: 1.3rem; font-weight: 800; margin-top: 6px;">${b.serviceName}</h3>
                   <p style="color: var(--text-muted); font-size: 0.88rem; margin: 4px 0 0 0;">
-                    <i class="fa-solid fa-location-dot text-danger"></i> ${b.customerAddress}
+                    <i class="fa-solid fa-location-dot text-danger"></i>
+                    ${b.isEmergency && Number.isFinite(Number(b.latitude)) && Number.isFinite(Number(b.longitude))
+                      ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.latitude + ',' + b.longitude)}" target="_blank" rel="noopener noreferrer">Open emergency location</a>`
+                      : b.customerAddress}
                   </p>
                 </div>
                 <div style="text-align: right;">
@@ -100,8 +111,20 @@
             const id = btn.dataset.id;
             const b = window.FixupStore.getBookingById(id);
             if (b) {
+              if (b.isEmergency &&
+                  (pro.emergencyProvider !== true ||
+                   !(b.providerCandidateIds || []).includes(pro.id) ||
+                   pro.serviceCategory.toLowerCase() !== b.category.toLowerCase() ||
+                   pro.status !== 'online' ||
+                   pro.kycStatus !== 'verified')) {
+                window.FixupToast.show('Request is no longer available', 'Only invited, emergency-ready providers can accept this request.', 'warning');
+                render();
+                return;
+              }
               b.providerId = pro.id;
               b.providerName = pro.name;
+              b.providerPhone = pro.phone;
+              b.providerEmail = pro.email;
               b.status = 'assigned';
               b.statusStep = 2;
               window.FixupStore.save();
@@ -121,7 +144,26 @@
         });
       }
 
-      render();
+      let shownEmergencyIds = new Set();
+      function renderWithPriorityAlert(bookings = window.FixupStore.getBookings()) {
+        pro = window.FixupStore.getProviderById(session.userId) || pro;
+        const newPriorityRequests = bookings.filter(b =>
+          b.isEmergency &&
+          b.status === 'pending' &&
+          (b.providerCandidateIds || []).includes(pro.id) &&
+          !shownEmergencyIds.has(b.id)
+        );
+        render(bookings);
+        newPriorityRequests.forEach(b => {
+          window.FixupToast.show('New priority emergency request', `${b.category} request ${b.id} is waiting in your job radar.`, 'warning', 7000);
+        });
+        shownEmergencyIds = new Set(bookings.filter(b => b.isEmergency).map(b => b.id));
+      }
+
+      renderWithPriorityAlert();
+      window.addEventListener('fixup-store-updated', event => {
+        renderWithPriorityAlert(event.detail.bookings || []);
+      });
     });
   </script>
 </body>

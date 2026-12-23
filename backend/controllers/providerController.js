@@ -12,6 +12,7 @@ function toPublicProfile(provider) {
     completedJobs: provider.completedJobs,
     status: provider.status,
     kycStatus: provider.kycStatus,
+    emergencyProvider: provider.emergencyProvider === true,
     location: provider.location,
     latitude: provider.latitude,
     longitude: provider.longitude
@@ -42,7 +43,8 @@ exports.searchNearbyProviders = (req, res) => {
     latitude,
     longitude,
     radiusKm,
-    category: req.query.category ? String(req.query.category).trim() : ''
+    category: req.query.category ? String(req.query.category).trim() : '',
+    emergencyOnly: req.query.emergencyOnly === 'true'
   });
   const publicProviders = providers.map(provider => ({
     ...toPublicProfile(provider),
@@ -53,7 +55,7 @@ exports.searchNearbyProviders = (req, res) => {
 
 exports.registerProvider = (req, res) => {
   try {
-    const { name, email, phone, serviceCategory, experienceYears, location, bio, latitude, longitude } = req.body;
+    const { name, email, phone, serviceCategory, experienceYears, location, bio, latitude, longitude, emergencyProvider } = req.body;
     if (!name || !phone || !serviceCategory) {
       return res.status(400).json({ success: false, error: 'Name, phone, and serviceCategory are required.' });
     }
@@ -72,6 +74,7 @@ exports.registerProvider = (req, res) => {
       experienceYears: Number(experienceYears) || 1,
       location: location || 'Delhi NCR',
       bio: bio || 'Professional technician',
+      emergencyProvider: emergencyProvider === true,
       ...(hasCoordinates ? { latitude: Number(latitude), longitude: Number(longitude) } : {})
     });
     res.status(201).json({ success: true, message: 'Registration submitted. KYC pending review.', data: created });
@@ -92,4 +95,16 @@ exports.updateDutyStatus = (req, res) => {
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
+};
+
+exports.updateEmergencyAvailability = (req, res) => {
+  const { emergencyProvider } = req.body;
+  if (typeof emergencyProvider !== 'boolean') {
+    return res.status(400).json({ success: false, error: 'emergencyProvider must be a boolean.' });
+  }
+  const updated = db.updateProviderEmergencyAvailability(req.params.id, emergencyProvider);
+  if (!updated) {
+    return res.status(404).json({ success: false, error: 'Provider not found.' });
+  }
+  return res.status(200).json({ success: true, data: toPublicProfile(updated) });
 };

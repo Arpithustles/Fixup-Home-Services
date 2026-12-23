@@ -21,18 +21,27 @@ exports.createBooking = async (req, res) => {
 
     // Auto match available online provider if not supplied
     const hasCoordinates = Number.isFinite(Number(latitude)) && Number.isFinite(Number(longitude));
+    const emergencyRequest = isEmergency === true;
     const matches = hasCoordinates
       ? findNearbyProviders(db.getProviders(), {
         latitude: Number(latitude),
         longitude: Number(longitude),
         category: String(category || ''),
-        radiusKm: [2, 5, 10].includes(Number(radiusKm)) ? Number(radiusKm) : 5
+        radiusKm: [2, 5, 10].includes(Number(radiusKm)) ? Number(radiusKm) : 5,
+        emergencyOnly: emergencyRequest
       })
       : db.getProviders().filter(provider =>
         provider.serviceCategory.toLowerCase() === String(category || '').toLowerCase() &&
-        provider.status === 'online' && provider.kycStatus === 'verified'
+        provider.status === 'online' && provider.kycStatus === 'verified' &&
+        (!emergencyRequest || provider.emergencyProvider === true)
       );
-    const matchedPro = matches[0];
+    if (emergencyRequest && matches.length === 0) {
+      return res.status(409).json({
+        success: false,
+        error: `No online, verified, emergency-ready ${category || 'service'} provider is available in this area.`
+      });
+    }
+    const matchedPro = emergencyRequest ? null : matches[0];
 
     const booking = db.createBooking({
       customerName,
@@ -44,15 +53,18 @@ exports.createBooking = async (req, res) => {
       category,
       date: date || new Date().toISOString().split('T')[0],
       timeSlot: timeSlot || 'Immediate',
-      isEmergency: Boolean(isEmergency),
+      isEmergency: emergencyRequest,
       totalAmount: Number(totalAmount) || 499,
       notes: notes || '',
       providerId: matchedPro ? matchedPro.id : null,
-      providerName: matchedPro ? matchedPro.name : 'Matching Soon',
+      providerName: matchedPro ? matchedPro.name : emergencyRequest
+        ? 'Priority request sent to emergency-ready providers'
+        : 'Matching Soon',
       providerPhone: matchedPro ? matchedPro.phone : '',
       providerEmail: matchedPro ? matchedPro.email : '',
       providerLatitude: matchedPro ? matchedPro.latitude : null,
       providerLongitude: matchedPro ? matchedPro.longitude : null,
+      ...(emergencyRequest ? { providerCandidateIds: matches.map(provider => provider.id) } : {}),
       latitude: hasCoordinates ? Number(latitude) : null,
       longitude: hasCoordinates ? Number(longitude) : null,
       radiusKm: Number(radiusKm) || 5
