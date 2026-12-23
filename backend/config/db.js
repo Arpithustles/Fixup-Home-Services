@@ -10,6 +10,28 @@ const passwordService = require('../services/passwordService');
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, '..', 'data');
 const DATA_FILE = path.join(DATA_DIR, 'store.json');
 const INITIAL_DATA_FILE = path.join(__dirname, '..', 'data', 'initialData.json');
+const REPOSITORY_STORE_FILE = path.join(__dirname, '..', 'data', 'store.json');
+
+function seedPersistentDataDirectory() {
+  const forceSeed = String(process.env.FORCE_DATABASE_SEED || '').toLowerCase() === 'true';
+  const seedFromRepository = String(process.env.SEED_DATABASE_FROM_REPO || '').toLowerCase() === 'true';
+  if (!seedFromRepository && !forceSeed) return;
+
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  if (fs.existsSync(DATA_FILE) && !forceSeed) {
+    console.log(`Database seed skipped; persistent data already exists at ${DATA_FILE}`);
+    return;
+  }
+  if (!fs.existsSync(REPOSITORY_STORE_FILE)) {
+    throw new Error(`Repository database seed not found: ${REPOSITORY_STORE_FILE}`);
+  }
+  const seed = fs.readFileSync(REPOSITORY_STORE_FILE, 'utf-8');
+  JSON.parse(seed);
+  fs.writeFileSync(DATA_FILE, seed, 'utf-8');
+  console.log(`${forceSeed ? 'Forced' : 'Initial'} repository database seed written to ${DATA_FILE}`);
+}
+
+seedPersistentDataDirectory();
 
 class Database {
   constructor() {
