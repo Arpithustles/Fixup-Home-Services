@@ -35,6 +35,21 @@ exports.createBooking = async (req, res) => {
         provider.status === 'online' && provider.kycStatus === 'verified' &&
         (!emergencyRequest || provider.emergencyProvider === true)
       );
+    const emergencyAlertProviders = emergencyRequest
+      ? hasCoordinates
+        ? findNearbyProviders(db.getProviders(), {
+          latitude: Number(latitude),
+          longitude: Number(longitude),
+          category: '',
+          radiusKm: [2, 5, 10].includes(Number(radiusKm)) ? Number(radiusKm) : 5,
+          emergencyOnly: true
+        })
+        : db.getProviders().filter(provider =>
+          provider.status === 'online' &&
+          provider.kycStatus === 'verified' &&
+          provider.emergencyProvider === true
+        )
+      : [];
     if (emergencyRequest && matches.length === 0) {
       return res.status(409).json({
         success: false,
@@ -65,6 +80,7 @@ exports.createBooking = async (req, res) => {
       providerLatitude: matchedPro ? matchedPro.latitude : null,
       providerLongitude: matchedPro ? matchedPro.longitude : null,
       ...(emergencyRequest ? { providerCandidateIds: matches.map(provider => provider.id) } : {}),
+      ...(emergencyRequest ? { emergencyAlertProviderIds: emergencyAlertProviders.map(provider => provider.id) } : {}),
       latitude: hasCoordinates ? Number(latitude) : null,
       longitude: hasCoordinates ? Number(longitude) : null,
       radiusKm: Number(radiusKm) || 5

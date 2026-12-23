@@ -31,14 +31,18 @@
     const form = document.getElementById('serviceBookingForm');
     const locationButton = document.getElementById('useMyLocation');
     const locationStatus = document.getElementById('locationStatus');
+    const locationMapElement = document.getElementById('locationMap');
     let searchPoint = null;
+    let locationMap;
+    let locationMarker;
     const issueTypesByCategory = {
       Plumbing: ['Pipe burst or major leak', 'Blocked drain', 'Others'],
       Electrical: ['Power outage', 'Short circuit or sparking', 'Others'],
       Carpentry: ['Broken door or lock', 'Furniture damage', 'Others'],
       'AC Repair': ['AC not cooling', 'Water leak', 'Others'],
       Cleaning: ['Flood or urgent cleanup', 'Others'],
-      Painting: ['Water damage', 'Urgent wall repair', 'Others']
+      Painting: ['Water damage', 'Urgent wall repair', 'Others'],
+      'Other Services': ['Pest control', 'Water purifier repair', 'General handyman work', 'Others']
     };
 
     const serviceId = new URLSearchParams(window.location.search).get('serviceId');
@@ -54,10 +58,35 @@
     categorySelect?.addEventListener('change', populateIssueTypes);
     populateIssueTypes();
 
+    function showLocationMap() {
+      if (!locationMapElement) return;
+      locationMapElement.style.display = 'block';
+      if (!window.L) {
+        locationMapElement.textContent = 'Map could not be loaded. Your coordinates are still available above.';
+        window.FixupToast.show('Map unavailable', 'Your location was captured, but the map could not be loaded.', 'warning');
+        return;
+      }
+      const point = [searchPoint.latitude, searchPoint.longitude];
+      locationMapElement.textContent = '';
+      if (!locationMap) {
+        locationMap = window.L.map(locationMapElement).setView(point, 15);
+        window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(locationMap);
+        locationMarker = window.L.marker(point).addTo(locationMap).bindPopup('Your emergency location').openPopup();
+      } else {
+        locationMap.setView(point, 15);
+        locationMarker.setLatLng(point);
+      }
+      setTimeout(() => locationMap.invalidateSize(), 0);
+    }
+
     locationButton?.addEventListener('click', () => {
       searchPoint = null;
       locationStatus.textContent = 'Getting your location...';
       locationButton.innerHTML = '<i class="fa-solid fa-location-crosshairs"></i> Use my location';
+      if (locationMapElement) locationMapElement.style.display = 'none';
       if (!navigator.geolocation) {
         locationStatus.textContent = 'Location access is unavailable in this browser.';
         window.FixupToast.show('Location unavailable', 'This browser does not support location access.', 'warning');
@@ -74,6 +103,7 @@
           locationStatus.textContent = `Location detected: ${searchPoint.latitude.toFixed(5)}, ${searchPoint.longitude.toFixed(5)}.`;
           locationButton.innerHTML = '<i class="fa-solid fa-location-dot"></i> Location ready';
           locationButton.disabled = false;
+          showLocationMap();
         },
         error => {
           locationStatus.textContent = 'Location could not be found. Allow location access and try again.';
@@ -113,14 +143,16 @@
         return;
       }
 
-      const nearbyProviders = window.FixupStore.getNearbyProviders({
-        category,
+      const emergencyProviders = window.FixupStore.getNearbyProviders({
         latitude: searchPoint.latitude,
         longitude: searchPoint.longitude,
         radiusKm: 10,
         isEmergency: true
       });
-      if (!nearbyProviders.length) {
+      const eligibleProviders = emergencyProviders.filter(provider =>
+        provider.serviceCategory.toLowerCase() === category.toLowerCase()
+      );
+      if (!eligibleProviders.length) {
         window.FixupToast.show(
           'No emergency-ready professional nearby',
           `There are no online, verified ${category} professionals who accept priority requests within 10 km.`,
@@ -157,17 +189,18 @@
         totalAmount: price.total,
         latitude: searchPoint.latitude,
         longitude: searchPoint.longitude,
-        radiusKm: 10
+        radiusKm: 10,
+        emergencyAlertProviderIds: emergencyProviders.map(provider => provider.id)
       });
 
       window.FixupToast.show(
         'Emergency booking request booked!',
-        `Request ${booking.id} is booked and has been sent to ${nearbyProviders.length} nearby, emergency-ready ${category} professional${nearbyProviders.length === 1 ? '' : 's'}.`,
+        `Request ${booking.id} is booked. Nearby emergency service providers have been alerted; matching ${category} providers can accept it.`,
         'success',
         6000
       );
       setTimeout(() => {
-        window.location.href = `${prefix}frontend/customer/dashboard.html`;
+        window.location.href = `${prefix}frontend/customer/bookings.html`;
       }, 5500);
     });
   }

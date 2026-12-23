@@ -51,13 +51,12 @@
       function render(bookings = window.FixupStore.getBookings()) {
         const pending = bookings.filter(b =>
           b.status === 'pending' &&
-          b.category.toLowerCase() === pro.serviceCategory.toLowerCase() &&
           (b.isEmergency
             ? pro.emergencyProvider === true &&
               pro.status === 'online' &&
               pro.kycStatus === 'verified' &&
-              (b.providerCandidateIds || []).includes(pro.id)
-            : !b.providerId)
+              (b.emergencyAlertProviderIds || b.providerCandidateIds || []).includes(pro.id)
+            : b.category.toLowerCase() === pro.serviceCategory.toLowerCase() && !b.providerId)
         );
 
         if (pending.length === 0) {
@@ -73,6 +72,7 @@
 
         mount.innerHTML = pending.map(b => {
           const proShare = Math.round(b.totalAmount * 0.85);
+          const canAccept = !b.isEmergency || (b.providerCandidateIds || []).includes(pro.id);
           return `
             <div class="card-fixup" style="margin-bottom: 20px; border-left: 4px solid ${b.isEmergency ? 'var(--danger)' : 'var(--success)'};">
               <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
@@ -94,14 +94,16 @@
                 </div>
               </div>
 
-              <div style="display: flex; gap: 12px; margin-top: 16px;">
-                <button class="btn-fixup btn-primary-fixup btn-sm btn-accept" data-id="${b.id}" style="flex: 2; background: var(--success); border-color: var(--success);">
-                  <i class="fa-solid fa-check"></i> Accept Job
-                </button>
-                <button class="btn-fixup btn-secondary-fixup btn-sm btn-decline" data-id="${b.id}" style="flex: 1;">
-                  Decline
-                </button>
-              </div>
+              ${canAccept ? `
+                <div style="display: flex; gap: 12px; margin-top: 16px;">
+                  <button class="btn-fixup btn-primary-fixup btn-sm btn-accept" data-id="${b.id}" style="flex: 2; background: var(--success); border-color: var(--success);">
+                    <i class="fa-solid fa-check"></i> Accept Job
+                  </button>
+                  <button class="btn-fixup btn-secondary-fixup btn-sm btn-decline" data-id="${b.id}" style="flex: 1;">
+                    Decline
+                  </button>
+                </div>
+              ` : '<p style="margin: 14px 0 0; color: var(--text-muted);">Alert only: this emergency request is for another service category.</p>'}
             </div>
           `;
         }).join('');
@@ -150,7 +152,7 @@
         const newPriorityRequests = bookings.filter(b =>
           b.isEmergency &&
           b.status === 'pending' &&
-          (b.providerCandidateIds || []).includes(pro.id) &&
+          (b.emergencyAlertProviderIds || b.providerCandidateIds || []).includes(pro.id) &&
           !shownEmergencyIds.has(b.id)
         );
         render(bookings);

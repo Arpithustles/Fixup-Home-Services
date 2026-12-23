@@ -408,6 +408,13 @@ class FixupStore {
            p.kycStatus === 'verified' &&
            (!bookingPayload.isEmergency || p.emergencyProvider === true)
     );
+    const emergencyAlertProviders = bookingPayload.isEmergency
+      ? this.state.providers.filter(p =>
+        p.status === 'online' &&
+        p.kycStatus === 'verified' &&
+        p.emergencyProvider === true
+      )
+      : [];
     const matchedPro = bookingPayload.isEmergency ? null : matchingProviders[0];
 
     const booking = {
@@ -419,7 +426,10 @@ class FixupStore {
         ? 'Priority request sent to emergency-ready providers'
         : 'Awaiting Match',
       ...(bookingPayload.isEmergency
-        ? { providerCandidateIds: matchingProviders.map(provider => provider.id) }
+        ? {
+          providerCandidateIds: matchingProviders.map(provider => provider.id),
+          emergencyAlertProviderIds: emergencyAlertProviders.map(provider => provider.id)
+        }
         : {}),
       ...bookingPayload
     };

@@ -171,8 +171,7 @@ document.addEventListener('DOMContentLoaded', () => {
       (b.isEmergency
         ? pro.emergencyProvider === true &&
           pro.kycStatus === 'verified' &&
-          b.category.toLowerCase() === pro.serviceCategory.toLowerCase() &&
-          (b.providerCandidateIds || []).includes(pro.id)
+          (b.emergencyAlertProviderIds || b.providerCandidateIds || []).includes(pro.id)
         : b.category.toLowerCase() === pro.serviceCategory.toLowerCase() && !b.providerId)
     );
     const newEmergencyLeads = radarLeads.filter(b =>
@@ -205,6 +204,7 @@ document.addEventListener('DOMContentLoaded', () => {
       </div>
     ` + radarLeads.map(b => {
       const proShare = Math.round(b.totalAmount * 0.85);
+      const canAccept = !b.isEmergency || (b.providerCandidateIds || []).includes(pro.id);
       return `
         <div class="job-alert-card">
           <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px;">
@@ -229,14 +229,16 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
           </div>
 
-          <div style="display: flex; gap: 12px; margin-top: 18px;">
-            <button class="fx-btn fx-btn-success fx-btn-sm btn-accept-job" data-id="${b.id}" style="flex: 2;">
-              <i class="fa-solid fa-check"></i> Accept Job
-            </button>
-            <button class="fx-btn fx-btn-sm btn-decline-job" data-id="${b.id}" style="flex: 1; background: #fee2e2; color: #b91c1c;">
-              Decline
-            </button>
-          </div>
+          ${canAccept ? `
+            <div style="display: flex; gap: 12px; margin-top: 18px;">
+              <button class="fx-btn fx-btn-success fx-btn-sm btn-accept-job" data-id="${b.id}" style="flex: 2;">
+                <i class="fa-solid fa-check"></i> Accept Job
+              </button>
+              <button class="fx-btn fx-btn-sm btn-decline-job" data-id="${b.id}" style="flex: 1; background: #fee2e2; color: #b91c1c;">
+                Decline
+              </button>
+            </div>
+          ` : '<p style="margin: 14px 0 0; color: var(--text-muted);">Alert only: this emergency request is for another service category.</p>'}
         </div>
       `;
     }).join('');

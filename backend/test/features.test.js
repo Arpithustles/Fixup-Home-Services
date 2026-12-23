@@ -76,7 +76,9 @@ test('emergency booking stays pending and targets only matching opted-in provide
     assert.equal(res.body.data.status, 'pending');
     assert.equal(res.body.data.providerId, null);
     assert.deepEqual(res.body.data.providerCandidateIds, ['opted-in']);
+    assert.deepEqual(res.body.data.emergencyAlertProviderIds, ['opted-in', 'other-trade']);
     assert.equal(db.assignProvider(res.body.data.id, 'not-opted-in'), null);
+    assert.equal(db.assignProvider(res.body.data.id, 'other-trade'), null);
     assert.equal(db.getBookingById(res.body.data.id).status, 'pending');
     assert.equal(db.assignProvider(res.body.data.id, 'opted-in').providerId, 'opted-in');
   } finally {
