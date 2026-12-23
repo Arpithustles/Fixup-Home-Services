@@ -32,6 +32,8 @@
     const locationButton = document.getElementById('useMyLocation');
     const locationStatus = document.getElementById('locationStatus');
     const locationMapElement = document.getElementById('locationMap');
+    const locationMapPlaceholder = document.getElementById('locationMapPlaceholder');
+    const confirmButton = document.getElementById('confirmEmergencyBooking');
     let searchPoint = null;
     let locationMap;
     let locationMarker;
@@ -62,12 +64,15 @@
       if (!locationMapElement) return;
       locationMapElement.style.display = 'block';
       if (!window.L) {
-        locationMapElement.textContent = 'Map could not be loaded. Your coordinates are still available above.';
+        locationMapElement.style.display = 'none';
+        locationMapPlaceholder.textContent = 'Map could not be loaded. Your detected coordinates are still available.';
+        locationMapPlaceholder.style.display = 'grid';
         window.FixupToast.show('Map unavailable', 'Your location was captured, but the map could not be loaded.', 'warning');
         return;
       }
       const point = [searchPoint.latitude, searchPoint.longitude];
       locationMapElement.textContent = '';
+      locationMapPlaceholder.style.display = 'none';
       if (!locationMap) {
         locationMap = window.L.map(locationMapElement).setView(point, 15);
         window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -87,6 +92,10 @@
       locationStatus.textContent = 'Getting your location...';
       locationButton.innerHTML = '<i class="fa-solid fa-location-crosshairs"></i> Use my location';
       if (locationMapElement) locationMapElement.style.display = 'none';
+      if (locationMapPlaceholder) {
+        locationMapPlaceholder.style.display = 'grid';
+        locationMapPlaceholder.innerHTML = '<span><i class="fa-solid fa-map-location-dot"></i><br>Map preview appears after you detect your location.</span>';
+      }
       if (!navigator.geolocation) {
         locationStatus.textContent = 'Location access is unavailable in this browser.';
         window.FixupToast.show('Location unavailable', 'This browser does not support location access.', 'warning');
@@ -193,15 +202,17 @@
         emergencyAlertProviderIds: emergencyProviders.map(provider => provider.id)
       });
 
+      confirmButton.disabled = true;
+      confirmButton.innerHTML = '<i class="fa-solid fa-check"></i> Booked!';
       window.FixupToast.show(
-        'Emergency booking request booked!',
-        `Request ${booking.id} is booked. Nearby emergency service providers have been alerted; matching ${category} providers can accept it.`,
+        'Booked!',
+        `Your emergency booking is confirmed. Booking ID: ${booking.id}. Nearby emergency providers have been alerted.`,
         'success',
-        6000
+        8000
       );
       setTimeout(() => {
-        window.location.href = `${prefix}frontend/customer/bookings.html`;
-      }, 5500);
+        window.location.href = `${prefix}frontend/customer/dashboard.html`;
+      }, 7000);
     });
   }
 

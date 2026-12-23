@@ -96,17 +96,25 @@
       return;
     }
 
-    const steps = [
-      '1. Request Placed',
-      '2. Pro Assigned',
-      '3. Pro Accepted',
-      '4. In Progress',
-      '5. Completed'
-    ];
-
     container.innerHTML = active.map(b => {
+      const steps = b.isEmergency
+        ? [
+          '1. Emergency Request Sent',
+          '2. Pro Assigned',
+          '3. Pro Accepted',
+          '4. In Progress',
+          '5. Completed'
+        ]
+        : [
+          '1. Request Placed',
+          '2. Pro Assigned',
+          '3. Pro Accepted',
+          '4. In Progress',
+          '5. Completed'
+        ];
       const stepIndex = b.statusStep || 1;
       const progressPercent = ((stepIndex - 1) / (steps.length - 1)) * 100;
+      const pendingEmergency = b.isEmergency && b.status === 'pending';
 
       return `
         <div class="booking-tracking-card" id="card-${b.id}">
@@ -118,6 +126,7 @@
                 ${b.isNight ? '<span class="badge-fixup badge-warning"><i class="fa-solid fa-moon"></i> Night Service</span>' : ''}
               </div>
               <h3 style="font-size: 1.35rem; font-weight: 800; margin-top: 8px;">${b.serviceName}</h3>
+              ${pendingEmergency ? '<p class="badge-fixup badge-warning" style="margin: 4px 0 0;"><i class="fa-solid fa-satellite-dish"></i> Dispatch in progress · waiting for provider acceptance</p>' : ''}
               <p style="color: var(--text-muted); font-size: 0.88rem; margin: 4px 0 0 0;">
                 <i class="fa-solid fa-location-dot text-danger"></i> ${b.customerAddress}
               </p>
@@ -153,8 +162,8 @@
                 <i class="fa-solid fa-user-shield"></i>
               </div>
               <div>
-                <div style="font-weight: 800; font-size: 0.95rem;">${escapeHtml(b.providerName)}</div>
-                <div style="font-size: 0.8rem; color: var(--text-muted);">Assigned Verified Professional</div>
+                <div style="font-weight: 800; font-size: 0.95rem;">${escapeHtml(b.providerId ? b.providerName : pendingEmergency ? 'Emergency providers alerted' : b.providerName)}</div>
+                <div style="font-size: 0.8rem; color: var(--text-muted);">${pendingEmergency ? 'A matching professional can accept this request.' : 'Assigned Verified Professional'}</div>
                 ${b.providerPhone ? `<a href="tel:${escapeHtml(b.providerPhone)}" style="font-size:.82rem;margin-right:12px;">${escapeHtml(b.providerPhone)}</a>` : ''}
                 ${b.providerEmail ? `<a href="mailto:${escapeHtml(b.providerEmail)}" style="font-size:.82rem;">${escapeHtml(b.providerEmail)}</a>` : ''}
               </div>

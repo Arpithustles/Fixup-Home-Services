@@ -11,6 +11,29 @@
   <link rel="stylesheet" href="../css/navbar.css">
   <link rel="stylesheet" href="../css/home.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <style>
+    .emergency-location-layout {
+      display: grid;
+      grid-template-columns: minmax(0, .8fr) minmax(240px, 1.2fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .emergency-map-preview {
+      height: 190px;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      background: var(--bg-surface-secondary);
+    }
+
+    @media (max-width: 640px) {
+      .emergency-location-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
 </head>
 <body>
   <div id="navbar-mount"></div>
@@ -22,7 +45,7 @@
           <i class="fa-solid fa-bolt"></i> Fixup Priority
         </span>
         <h1 style="font-size: 2rem; font-weight: 900; color: white; margin: 8px 0;">Get urgent help, faster.</h1>
-        <p style="margin: 0; opacity: .94;">Choose a service category, share your location, and send your request to nearby emergency-ready professionals.</p>
+        <p style="margin: 0; color: rgba(255, 255, 255, .94);">Choose a service category, share your location, and send your request to nearby emergency-ready professionals.</p>
       </div>
 
       <form id="serviceBookingForm" class="card-fixup">
@@ -49,14 +72,23 @@
 
         <div class="form-group">
           <span class="form-label form-label-required">Where should help arrive?</span>
-          <button type="button" class="btn-fixup btn-secondary-fixup" id="useMyLocation">
-            <i class="fa-solid fa-location-crosshairs"></i> Use my location
-          </button>
-          <p id="locationStatus" class="form-help" aria-live="polite">Share your current location to continue.</p>
-          <div id="locationMap" role="application" aria-label="Map showing your selected emergency location" style="display: none; height: 190px; border-radius: var(--radius-md); border: 1px solid var(--border-color); margin-top: 10px;"></div>
+          <div class="emergency-location-layout">
+            <div>
+              <button type="button" class="btn-fixup btn-secondary-fixup" id="useMyLocation">
+                <i class="fa-solid fa-location-crosshairs"></i> Use my location
+              </button>
+              <p id="locationStatus" class="form-help" aria-live="polite">Share your current location to continue.</p>
+            </div>
+            <div class="emergency-map-preview">
+              <div id="locationMapPlaceholder" style="height:100%;display:grid;place-items:center;padding:16px;text-align:center;color:var(--text-muted);font-size:.85rem;">
+                <span><i class="fa-solid fa-map-location-dot"></i><br>Map preview appears after you detect your location.</span>
+              </div>
+              <div id="locationMap" role="application" aria-label="Map showing your selected emergency location" style="display:none;position:absolute;inset:0;"></div>
+            </div>
+          </div>
         </div>
 
-        <button type="submit" class="btn-fixup btn-emergency btn-lg" style="width: 100%;">
+        <button type="submit" id="confirmEmergencyBooking" class="btn-fixup btn-emergency btn-lg" style="width: 100%;">
           <i class="fa-solid fa-bolt"></i> Confirm priority request
         </button>
         <p style="font-size: .8rem; color: var(--text-muted); margin: 12px 0 0; text-align: center;">
