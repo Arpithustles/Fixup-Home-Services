@@ -1,13 +1,19 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('crypto');
 
 process.env.NODE_ENV = 'test';
 process.env.SESSION_SECRET = 'test-session-secret-for-api-tests';
+process.env.CASHFREE_APP_ID = 'cashfree-test-app-id';
+process.env.CASHFREE_SECRET_KEY = 'cashfree-test-secret-key';
+process.env.CASHFREE_API_VERSION = '2026-01-01';
+process.env.APP_BASE_URL = 'https://fixup.test';
 
 const db = require('../config/db');
 const app = require('../server');
 const emailService = require('../services/emailService');
 const passwordService = require('../services/passwordService');
+const originalFetch = global.fetch;
 
 test('authenticated customer and providers share emergency dispatch and booking updates', async () => {
   const originalData = db.data;
@@ -21,7 +27,7 @@ test('authenticated customer and providers share emergency dispatch and booking 
       passwordHash: 'customer-pass',
       name: 'API Customer',
       email: '',
-      phone: '5550100'
+      phone: '5550100000'
     }],
     providers: [
       {
@@ -152,10 +158,38 @@ test('authenticated customer and providers share emergency dispatch and booking 
     const duplicateAccept = await patch(`/api/bookings/${created.data.id}/assign`, {}, secondProviderSession.data.token);
     assert.equal(duplicateAccept.status, 409);
 
-    for (const status of ['accepted', 'in_progress', 'completed']) {
+    for (const status of ['accepted', 'in_progress']) {
       const response = await patch(`/api/bookings/${created.data.id}/status`, { status }, providerSession.data.token);
       assert.equal(response.status, 200);
     }
+
+    const bypassInvoice = await patch(`/api/bookings/${created.data.id}/status`, {
+      status: 'completed'
+    }, providerSession.data.token);
+    assert.equal(bypassInvoice.status, 409);
+    const earlyCheckout = await post('/api/payments/cashfree/create', {
+      bookingId: created.data.id
+    }, customerSession.data.token);
+    assert.equal(earlyCheckout.status, 409);
+    const otherProviderInvoice = await post(`/api/bookings/${created.data.id}/invoice`, {
+      items: []
+    }, secondProviderSession.data.token);
+    assert.equal(otherProviderInvoice.status, 404);
+
+    const invalidInvoice = await post(`/api/bookings/${created.data.id}/invoice`, {
+      items: [{ description: 'Unreasonably expensive part', amount: 100001 }]
+    }, providerSession.data.token);
+    assert.equal(invalidInvoice.status, 400);
+
+    const invoiceResponse = await post(`/api/bookings/${created.data.id}/invoice`, {
+      items: [{ description: 'Replacement pipe and fittings', amount: 125 }]
+    }, providerSession.data.token);
+    const invoiced = await invoiceResponse.json();
+    assert.equal(invoiceResponse.status, 200);
+    assert.equal(invoiced.data.status, 'completed');
+    assert.equal(invoiced.data.quotedAmount, 799);
+    assert.equal(invoiced.data.totalAmount, 924);
+    assert.deepEqual(invoiced.data.invoice.items.map(item => item.amount), [799, 125]);
 
     const reviewResponse = await post(`/api/bookings/${created.data.id}/review`, {
       rating: 5,
@@ -176,6 +210,133 @@ test('authenticated customer and providers share emergency dispatch and booking 
       headers: { Authorization: `Bearer ${providerSession.data.token}` }
     });
     assert.equal(forbiddenReviews.status, 403);
+
+    let cashfreeOrder;
+    let cashfreeCreateCount = 0;
+    let cashfreeOrderFetchCount = 0;
+    let cashfreePaymentAmount = 924;
+    global.fetch = async (input, options = {}) => {
+      const url = typeof input === 'string' ? input : input.url;
+      if (!url.startsWith('https://sandbox.cashfree.com/pg/')) {
+        return originalFetch(input, options);
+      }
+      if (url.endsWith('/orders') && options.method === 'POST') {
+        cashfreeCreateCount += 1;
+        const requestBody = JSON.parse(options.body);
+        assert.equal(options.headers['x-api-version'], '2026-01-01');
+        assert.ok(options.headers['x-idempotency-key']);
+        assert.equal(requestBody.order_meta.payment_methods, 'upi');
+        assert.equal(requestBody.order_meta.notify_url, 'https://fixup.test/api/payments/cashfree/webhook');
+        cashfreeOrder = {
+          order_id: requestBody.order_id,
+          order_amount: requestBody.order_amount,
+          order_currency: requestBody.order_currency,
+          order_status: 'ACTIVE',
+          order_expiry_time: requestBody.order_expiry_time,
+          payment_session_id: 'cashfree-test-session'
+        };
+        return new Response(JSON.stringify(cashfreeOrder), { status: 200 });
+      }
+      if (url.endsWith(`/orders/${cashfreeOrder.order_id}`)) {
+        cashfreeOrderFetchCount += 1;
+        return new Response(JSON.stringify(cashfreeOrder), { status: 200 });
+      }
+      if (url.endsWith(`/orders/${cashfreeOrder.order_id}/payments`)) {
+        return new Response(JSON.stringify([{
+          cf_payment_id: 'cashfree-test-payment',
+          payment_amount: cashfreePaymentAmount,
+          payment_currency: 'INR',
+          payment_status: 'SUCCESS'
+        }]), { status: 200 });
+      }
+      throw new Error(`Unexpected Cashfree test request: ${url}`);
+    };
+
+    const orderResponse = await post('/api/payments/cashfree/create', {
+      bookingId: created.data.id
+    }, customerSession.data.token);
+    const paymentOrder = await orderResponse.json();
+    assert.equal(orderResponse.status, 201);
+    assert.equal(paymentOrder.data.amount, 924);
+    assert.equal(paymentOrder.data.environment, 'sandbox');
+    assert.equal(paymentOrder.data.paymentSessionId, 'cashfree-test-session');
+    assert.equal(db.getBookingById(created.data.id).paymentStatus, 'unpaid');
+    const resumedOrderResponse = await post('/api/payments/cashfree/create', {
+      bookingId: created.data.id
+    }, customerSession.data.token);
+    const resumedOrder = await resumedOrderResponse.json();
+    assert.equal(resumedOrderResponse.status, 200);
+    assert.equal(resumedOrder.data.orderId, paymentOrder.data.orderId);
+    assert.equal(cashfreeCreateCount, 1);
+    assert.equal(cashfreeOrderFetchCount, 0);
+
+    const providerPaymentAttempt = await post('/api/payments/cashfree/verify', {
+      bookingId: created.data.id,
+      orderId: paymentOrder.data.orderId
+    }, providerSession.data.token);
+    assert.equal(providerPaymentAttempt.status, 403);
+    assert.equal(db.getBookingById(created.data.id).paymentStatus, 'unpaid');
+
+    const webhookEvent = {
+      type: 'PAYMENT_SUCCESS_WEBHOOK',
+      data: {
+        order: {
+          order_id: paymentOrder.data.orderId,
+          order_amount: 924,
+          order_currency: 'INR'
+        },
+        payment: {
+          cf_payment_id: 'cashfree-test-payment',
+          payment_amount: 924,
+          payment_currency: 'INR',
+          payment_status: 'SUCCESS'
+        }
+      }
+    };
+    const rawWebhook = JSON.stringify(webhookEvent);
+    const webhookHeaders = {
+      'Content-Type': 'application/json',
+      'x-webhook-timestamp': '1735689600000',
+      'x-webhook-signature': 'invalid-signature'
+    };
+    const invalidWebhook = await fetch(`http://127.0.0.1:${server.address().port}/api/payments/cashfree/webhook`, {
+      method: 'POST',
+      headers: webhookHeaders,
+      body: rawWebhook
+    });
+    assert.equal(invalidWebhook.status, 401);
+
+    cashfreeOrder.order_status = 'PAID';
+    cashfreePaymentAmount = 923;
+    const mismatchedPayment = await post('/api/payments/cashfree/verify', {
+      bookingId: created.data.id,
+      orderId: paymentOrder.data.orderId
+    }, customerSession.data.token);
+    assert.equal(mismatchedPayment.status, 409);
+    assert.equal(db.getBookingById(created.data.id).paymentStatus, 'unpaid');
+
+    cashfreePaymentAmount = 924;
+    const paidResponse = await post('/api/payments/cashfree/verify', {
+      bookingId: created.data.id,
+      orderId: paymentOrder.data.orderId
+    }, customerSession.data.token);
+    const paid = await paidResponse.json();
+    assert.equal(paidResponse.status, 200);
+    assert.equal(paid.status, 'paid');
+    assert.equal(paid.booking.paymentMethod, 'cashfree');
+    assert.equal(paid.booking.paymentStatus, 'paid');
+    assert.equal(paid.payment.reference, 'cashfree-test-payment');
+    assert.equal(db.getProviderById('pro-api').earningsToday, 785);
+    const signature = crypto.createHmac('sha256', process.env.CASHFREE_SECRET_KEY)
+      .update(webhookHeaders['x-webhook-timestamp'] + rawWebhook)
+      .digest('base64');
+    const validWebhook = await fetch(`http://127.0.0.1:${server.address().port}/api/payments/cashfree/webhook`, {
+      method: 'POST',
+      headers: { ...webhookHeaders, 'x-webhook-signature': signature },
+      body: rawWebhook
+    });
+    assert.equal(validWebhook.status, 200);
+    assert.equal(db.getProviderById('pro-api').earningsToday, 785);
 
     const secondCreate = await post('/api/bookings', {
       customerAddress: 'Current location',
@@ -273,5 +434,6 @@ test('authenticated customer and providers share emergency dispatch and booking 
     db.data = originalData;
     db.save = originalSave;
     emailService.sendRegistrationOtp = originalSendRegistrationOtp;
+    global.fetch = originalFetch;
   }
 });

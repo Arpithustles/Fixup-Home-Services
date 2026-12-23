@@ -68,3 +68,37 @@ test('clearing a browser session also clears its API token', () => {
 
   assert.equal(tokenCleared, true);
 });
+
+test('provider final invoice includes extra costs and is locked after completion', () => {
+  const store = createStore(null);
+  const provider = store.getProviderById('pro-101');
+  store.setSession(provider, 'SERVICE_PROVIDER');
+  store.data.bookings = [{
+    id: 'invoice-test',
+    customerId: 'cust-201',
+    providerId: provider.id,
+    providerName: provider.name,
+    serviceName: 'Electrical repair',
+    status: 'in_progress',
+    totalAmount: 500,
+    paymentStatus: 'unpaid'
+  }];
+
+  const booking = store.finalizeBookingInvoice('invoice-test', [
+    { description: 'Replacement switch', amount: 75.5 }
+  ]);
+  assert.equal(booking.status, 'completed');
+  assert.equal(booking.quotedAmount, 500);
+  assert.equal(booking.totalAmount, 575.5);
+  assert.deepEqual(Array.from(booking.invoice.items, item => item.amount), [500, 75.5]);
+  assert.equal(store.finalizeBookingInvoice('invoice-test', []), null);
+
+  store.setSession(store.data.customers.find(customer => customer.id === 'cust-201'), 'CUSTOMER');
+  const payment = store.recordBookingPayment('invoice-test', {
+    amount: 575.5,
+    method: 'cashfree',
+    reference: 'cashfree-payment-test'
+  });
+  assert.equal(payment.success, true);
+  assert.equal(booking.paymentStatus, 'paid');
+});

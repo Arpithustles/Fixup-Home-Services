@@ -219,6 +219,20 @@
           const statusLabel = b.isEmergency && b.status === 'pending'
             ? 'DISPATCH IN PROGRESS'
             : b.status.replace('_', ' ').toUpperCase();
+          const invoiceSummary = b.status === 'completed' && b.invoice
+            ? `<div style="background:var(--bg-surface-secondary);padding:12px 16px;border-radius:var(--radius-md);margin:0 0 12px;font-size:.86rem;">
+                <strong style="display:block;margin-bottom:6px;">Final bill</strong>
+                ${(b.invoice.items || []).map(item => `
+                  <div style="display:flex;justify-content:space-between;gap:12px;padding:3px 0;">
+                    <span>${escapeHtml(item.description)}</span>
+                    <span>₹${Number(item.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                  </div>
+                `).join('')}
+                <div style="display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--border-color);padding-top:7px;margin-top:5px;font-weight:800;">
+                  <span>Total</span><span>₹${Number(b.invoice.total || b.totalAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                </div>
+              </div>`
+            : '';
 
           // Action block
           let actionBlock = '';
@@ -266,6 +280,8 @@
               </div>
             </div>
 
+            ${invoiceSummary}
+
             <div style="background: var(--bg-surface-secondary); padding: 12px 16px; border-radius: var(--radius-md); font-size: 0.88rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
               <div>
                 <strong>Assigned Pro:</strong> ${escapeHtml(b.providerId ? b.providerName : b.isEmergency ? 'Emergency providers alerted' : b.providerName)}
@@ -277,7 +293,7 @@
               </div>
               <div>
                 ${actionBlock}
-                ${b.paymentReference ? `<div style="font-size:.76rem;color:var(--text-muted);margin-top:5px;">Demo payment · ${escapeHtml((b.paymentMethod || 'demo').toUpperCase())} · ${escapeHtml(b.paymentReference)}</div>` : ''}
+                ${b.paymentReference ? `<div style="font-size:.76rem;color:var(--text-muted);margin-top:5px;">Payment · ${escapeHtml((b.paymentMethod || 'gateway').toUpperCase())} · ${escapeHtml(b.paymentReference)}</div>` : ''}
               </div>
             </div>
           </div>

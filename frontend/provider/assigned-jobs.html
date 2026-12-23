@@ -35,6 +35,41 @@
     </div>
   </main>
 
+  <div id="completionInvoiceModal" role="dialog" aria-modal="true" aria-labelledby="invoiceModalTitle" style="display:none;position:fixed;inset:0;z-index:1100;background:rgba(15,23,42,.62);padding:16px;align-items:center;justify-content:center;">
+    <section class="card-fixup" style="width:min(620px,100%);max-height:90vh;overflow:auto;padding:24px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+        <div>
+          <h2 id="invoiceModalTitle" style="font-size:1.45rem;font-weight:900;margin-bottom:4px;">Review final bill</h2>
+          <p id="invoiceBookingSummary" style="color:var(--text-muted);font-size:.9rem;"></p>
+        </div>
+        <button id="closeInvoiceModal" type="button" class="btn-fixup btn-secondary-fixup btn-sm" aria-label="Close invoice">Close</button>
+      </div>
+      <div style="margin:20px 0 14px;padding:14px 16px;background:var(--bg-surface-secondary);border-radius:var(--radius-md);">
+        <div style="display:flex;justify-content:space-between;gap:12px;">
+          <span>Service charge (quoted)</span><strong id="invoiceBaseAmount">₹0</strong>
+        </div>
+      </div>
+      <h3 style="font-size:1rem;font-weight:800;margin-bottom:8px;">Extra materials or tools</h3>
+      <p style="color:var(--text-muted);font-size:.84rem;margin-bottom:12px;">Add only extra costs discussed with the customer. Leave blank rows empty.</p>
+      <div id="invoiceExtraItems"></div>
+      <button id="addInvoiceItem" type="button" class="btn-fixup btn-secondary-fixup btn-sm" style="margin-top:8px;">
+        <i class="fa-solid fa-plus"></i> Add cost
+      </button>
+      <div style="display:flex;justify-content:space-between;border-top:1px solid var(--border-color);padding-top:16px;margin-top:18px;font-size:1.15rem;">
+        <strong>Final amount</strong><strong id="invoiceFinalAmount">₹0</strong>
+      </div>
+      <div role="note" style="padding:11px 13px;background:var(--info-light);color:var(--text-secondary);border-radius:var(--radius-md);font-size:.84rem;margin-top:14px;">
+        The final invoice will be sent to the customer for payment through Cashfree Sandbox; no real money moves.
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:18px;">
+        <button id="cancelInvoice" type="button" class="btn-fixup btn-secondary-fixup">Keep job open</button>
+        <button id="submitInvoice" type="button" class="btn-fixup btn-primary-fixup">
+          <i class="fa-solid fa-file-invoice-dollar"></i> Generate final bill
+        </button>
+      </div>
+    </section>
+  </div>
+
   <div id="footer-mount"></div>
 
   <script src="../js/theme.js"></script>

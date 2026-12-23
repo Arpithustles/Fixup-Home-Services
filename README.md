@@ -19,7 +19,7 @@ Fixup is built as a complete commercial-grade web application featuring:
 9. **Dedicated Enterprise Admin Console:** Entirely separate portal (`frontend/admin/login.html`) with KPI telemetry, technician KYC approvals, and live dispatch control.
 10. **Backend REST API:** Authenticated Express API for radius search, verification-email, emergency dispatch, reviews, and hosted sandbox-checkout endpoints.
 11. **Nearby Provider Discovery:** OpenStreetMap/Leaflet map, browser location or draggable map pin, and verified-provider search within 2 km, 5 km, or 10 km.
-12. **Post-Service Mock Razorpay Checkout:** Customers pay only after a provider marks the job complete. The hosted MockGateway sandbox is verified server-side and never charges a real payment method.
+12. **Itemized Service Invoices & Cashfree Sandbox Checkout:** Providers add agreed material/tool costs when completing a job. Customers review the final bill and pay through Cashfree's hosted UPI checkout; payment status is verified by the backend and signed webhooks.
 
 ---
 
@@ -124,7 +124,7 @@ For the complete spreadsheet-friendly list of demo users, see [DEMO_CREDENTIALS.
 ## ⚡ How to Run the Application
 
 ### 1. Direct Browser Usage
-Open [index.html](index.html) in a browser or use VS Code Live Server. The browser demo persists accounts and bookings through `FixupStore`. Map tiles require an internet connection; browser location permission is optional. Hosted checkout requires the Express backend and sandbox credentials.
+Open [index.html](index.html) in a browser or use VS Code Live Server. The browser demo persists accounts and bookings through `FixupStore`. Map tiles require an internet connection; browser location permission is optional. Shared invoices and Cashfree checkout require the authenticated Express backend.
 
 ### 2. Running with Node.js Server
 Open your terminal in `backend/`:
@@ -140,7 +140,9 @@ The root `railway.json` starts the Express server, which serves both the fronten
 
 The browser demo can still sign in locally if the API is unavailable, but it clearly reports that cross-device synchronization is off. For cross-device booking dispatch, both customer and provider accounts must sign in while the API is available. Demo credentials are for testing only; do not use them for real users or production access.
 
-Bookings do not require payment upfront. After a provider marks a service complete, customers can open the payment page from My Bookings and continue to the hosted MockGateway checkout. Configure `RAZORPAY_MOCK_BASE_URL`, `RAZORPAY_MOCK_USERNAME`, `RAZORPAY_MOCK_KEY_SECRET`, and `APP_BASE_URL` in the root `.env` file. Credentials stay on the backend; the server verifies the payment-link status and amount before the browser records payment. This is a sandbox simulation: no real money moves. Provider UPI IDs are collected during registration and used for demo payout accounting only.
+Bookings do not require payment upfront. When a provider completes a job, they review the quoted service charge, add any agreed material/tool costs, and generate the final itemized invoice. The customer can then open My Bookings, review the same invoice, and pay through Cashfree's hosted UPI checkout. Cashfree Sandbox credentials must be configured as the server-side `CASHFREE_APP_ID` and `CASHFREE_SECRET_KEY` environment variables; never expose or commit them. Configure `APP_BASE_URL` to the public HTTPS Railway origin, whitelist that domain in Cashfree, then register `https://<your-public-domain>/api/payments/cashfree/webhook` in the Cashfree Sandbox dashboard for payment success events. The frontend uses Cashfree's official JavaScript SDK in sandbox mode. The server verifies payment status and exact invoice amount before marking a booking paid or crediting provider earnings; the browser redirect alone is never treated as proof of payment. Sandbox payments do not move real money.
+
+Copy the Cashfree environment variable names from `.env.example` into Railway's service variables and set the sandbox App ID and Secret Key from the Cashfree dashboard. Use test credentials only with the Cashfree Sandbox. The legacy Razorpay-shaped mock routes are not used by the customer checkout.
 
 ---
 

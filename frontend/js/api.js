@@ -125,6 +125,29 @@
     return body.data;
   }
 
+  async function finalizeInvoice(bookingId, items) {
+    const body = await request(`/api/bookings/${encodeURIComponent(bookingId)}/invoice`, {
+      method: 'POST',
+      body: JSON.stringify({ items })
+    });
+    return body.data;
+  }
+
+  async function createCashfreeOrder(bookingId) {
+    const body = await request('/api/payments/cashfree/create', {
+      method: 'POST',
+      body: JSON.stringify({ bookingId })
+    });
+    return body;
+  }
+
+  async function verifyCashfreePayment(bookingId, orderId) {
+    return request('/api/payments/cashfree/verify', {
+      method: 'POST',
+      body: JSON.stringify({ bookingId, orderId })
+    });
+  }
+
   async function createPaymentLink(payload) {
     return request('/api/payments/razorpay/create', {
       method: 'POST',
@@ -150,15 +173,19 @@
     const session = store && store.getSession();
     if (!session || !getToken()) return;
 
-    const bookings = await getBookings();
+    const bookingsRequest = getBookings();
+    const providerRequests = session.role === 'SERVICE_PROVIDER'
+      ? Promise.all([
+        request(`/api/providers/${encodeURIComponent(session.userId)}/dashboard`),
+        request(`/api/providers/${encodeURIComponent(session.userId)}/reviews`)
+      ])
+      : Promise.resolve(null);
+    const bookings = await bookingsRequest;
     store.mergeRemoteBookings(bookings);
 
     if (session.role === 'SERVICE_PROVIDER') {
-      const profiles = await request('/api/providers');
-      store.mergeRemoteProviders(profiles.data || []);
-      const dashboard = await request(`/api/providers/${encodeURIComponent(session.userId)}/dashboard`);
+      const [dashboard, reviews] = await providerRequests;
       store.mergeRemoteProviders([dashboard.data]);
-      const reviews = await request(`/api/providers/${encodeURIComponent(session.userId)}/reviews`);
       store.mergeRemoteReviews(reviews.data || []);
     }
   }
@@ -208,7 +235,10 @@
     cancelBooking: (bookingId, reason, comments) =>
       updateBooking(bookingId, 'cancel', { reason, comments }),
     updateBookingStatus: (bookingId, status) => updateBooking(bookingId, 'status', { status }),
+    finalizeInvoice,
     submitReview,
+    createCashfreeOrder,
+    verifyCashfreePayment,
     createPaymentLink,
     verifyPayment,
     updateDutyStatus: (providerId, status) => updateProvider(`/api/providers/${encodeURIComponent(providerId)}/duty`, { status }),

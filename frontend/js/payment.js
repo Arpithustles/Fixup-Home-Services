@@ -1,5 +1,5 @@
 /**
- * Customer checkout for completed service bookings.
+ * Cashfree Sandbox checkout for completed service invoices.
  */
 
 (function () {
@@ -14,14 +14,39 @@
       "'": '&#39;'
     })[character]);
 
-  const formatAmount = amount => `₹${Number(amount || 0).toLocaleString('en-IN')}`;
+  const formatAmount = amount => `₹${Number(amount || 0).toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  })}`;
+
+  let cashfreeSdkPromise;
+
+  function loadCashfreeSdk() {
+    if (typeof window.Cashfree === 'function') return Promise.resolve();
+    if (!cashfreeSdkPromise) {
+      cashfreeSdkPromise = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://sdk.cashfree.com/js/v3/cashfree.js';
+        script.async = true;
+        script.onload = () => typeof window.Cashfree === 'function'
+          ? resolve()
+          : reject(new Error('Cashfree checkout could not be initialized.'));
+        script.onerror = () => reject(new Error('Cashfree checkout could not be loaded.'));
+        document.head.appendChild(script);
+      }).catch(error => {
+        cashfreeSdkPromise = null;
+        throw error;
+      });
+    }
+    return cashfreeSdkPromise;
+  }
 
   document.addEventListener('DOMContentLoaded', async () => {
     const mount = document.getElementById('paymentPageContent');
     const session = window.FixupStore.getSession();
     const params = new URLSearchParams(window.location.search);
     const bookingId = params.get('bookingId');
-    const booking = bookingId && window.FixupStore.getBookingById(bookingId);
+    const returnedOrderId = params.get('cashfreeOrderId');
 
     function showMessage(title, message, action) {
       mount.innerHTML = `
@@ -41,18 +66,32 @@
       );
       return;
     }
+    if (!bookingId) {
+      showMessage('Booking not found', 'Open the payment page from one of your completed bookings.');
+      return;
+    }
+
+    let booking = window.FixupStore.getBookingById(bookingId);
+    try {
+      if (!booking && window.FixupApi?.isAuthenticated()) {
+        const remoteBookings = await window.FixupApi.getBookings();
+        window.FixupStore.mergeRemoteBookings(remoteBookings);
+        booking = window.FixupStore.getBookingById(bookingId);
+      }
+    } catch (error) {
+      showMessage('Could not load your invoice', error.message);
+      return;
+    }
 
     if (!booking || booking.customerId !== session.userId) {
       showMessage('Booking not found', 'We could not find this booking in your account.');
       return;
     }
-
     if (booking.status !== 'completed') {
-      showMessage('Payment not due yet', 'Payment becomes available after the service provider marks the issue resolved.');
+      showMessage('Payment not due yet', 'Payment becomes available after the provider generates the final bill.');
       return;
     }
-
-    if (['paid', 'demo_paid'].includes(booking.paymentStatus)) {
+    if (booking.paymentStatus === 'paid') {
       showMessage(
         'This service is already paid',
         `Payment reference: ${booking.paymentReference || 'Recorded'}`,
@@ -61,25 +100,59 @@
       return;
     }
 
-    function showPaid(payment) {
+    const items = booking.invoice?.items?.length
+      ? booking.invoice.items
+      : [{
+        description: booking.serviceName,
+        amount: Number(booking.quotedAmount ?? booking.totalAmount)
+      }];
+    const total = Number(booking.invoice?.total ?? booking.totalAmount);
+    if (!Number.isFinite(total) || total <= 0) {
+      showMessage('Invoice unavailable', 'The final bill amount is invalid. Contact Fixup support.');
+      return;
+    }
+
+    function renderPaid(payment, updatedBooking) {
+      if (updatedBooking) window.FixupStore.mergeRemoteBookings([updatedBooking]);
       mount.innerHTML = `
         <section class="card-fixup" style="padding:28px;text-align:center;">
           <div style="font-size:2.5rem;color:var(--success);margin-bottom:12px;"><i class="fa-solid fa-circle-check"></i></div>
-          <h1 style="font-size:1.6rem;font-weight:800;margin-bottom:8px;">Payment verified</h1>
-          <p style="color:var(--text-muted);">The mock gateway confirmed payment for booking ${escapeHtml(booking.id)}. No real money moved.</p>
-          <p style="margin:14px 0 22px;"><strong>${formatAmount(booking.totalAmount)}</strong> · Razorpay sandbox · ${escapeHtml(payment.reference)}</p>
+          <span class="badge-fixup badge-success">CASHFREE SANDBOX</span>
+          <h1 style="font-size:1.6rem;font-weight:800;margin:10px 0 8px;">Payment confirmed</h1>
+          <p style="color:var(--text-muted);">Cashfree verified payment for booking ${escapeHtml(booking.id)}.</p>
+          <p style="margin:14px 0 22px;"><strong>${formatAmount(payment.amount)}</strong> · UPI · ${escapeHtml(payment.reference)}</p>
+          <p style="font-size:.82rem;color:var(--text-muted);margin-bottom:18px;">Sandbox mode: no real money was charged.</p>
           <a class="btn-fixup btn-primary-fixup btn-sm" href="bookings.html">Back to my bookings</a>
         </section>
       `;
-      window.FixupToast.show('Payment verified', 'The provider earnings balance is now updated.', 'success');
     }
 
-    function renderCheckout(notice) {
+    function renderCheckout(order) {
+      if (order.status === 'paid' && order.payment) {
+        renderPaid(order.payment, order.booking);
+        return;
+      }
+      const paymentOrder = order.data;
+      if (!paymentOrder?.paymentSessionId || paymentOrder.amount !== total) {
+        showMessage('Checkout unavailable', 'Cashfree did not return a valid payment session for this invoice.');
+        return;
+      }
+
       mount.innerHTML = `
         <section class="card-fixup" style="padding:28px;">
-          <h1 style="font-size:1.6rem;font-weight:800;margin-bottom:6px;">Complete your payment</h1>
-          <p style="color:var(--text-muted);margin-bottom:20px;">The provider marked this service complete. Review the details, then continue to the hosted mock Razorpay checkout.</p>
-          <div style="background:var(--bg-surface-secondary);border-radius:var(--radius-md);padding:18px;margin-bottom:20px;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:18px;">
+            <div>
+              <span class="badge-fixup badge-primary"><i class="fa-solid fa-shield-halved"></i> CASHFREE SANDBOX</span>
+              <h1 style="font-size:1.6rem;font-weight:900;margin:10px 0 5px;">Pay your final invoice</h1>
+              <p style="color:var(--text-muted);">Complete your UPI payment securely in Cashfree checkout.</p>
+            </div>
+            <div style="text-align:right;">
+              <span style="font-size:.76rem;color:var(--text-muted);font-weight:700;">AMOUNT DUE</span>
+              <div style="font-size:1.65rem;font-weight:900;color:var(--primary);">${formatAmount(total)}</div>
+            </div>
+          </div>
+
+          <div style="background:var(--bg-surface-secondary);border-radius:var(--radius-md);padding:16px;margin-bottom:18px;">
             <div style="display:flex;justify-content:space-between;gap:12px;margin-bottom:8px;">
               <span>Booking</span><strong>${escapeHtml(booking.id)}</strong>
             </div>
@@ -89,86 +162,105 @@
             <div style="display:flex;justify-content:space-between;gap:12px;margin-bottom:8px;">
               <span>Professional</span><strong>${escapeHtml(booking.providerName || 'Fixup professional')}</strong>
             </div>
-            <div style="display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--border-color);padding-top:12px;margin-top:12px;font-size:1.15rem;">
-              <span>Total due</span><strong>${formatAmount(booking.totalAmount)}</strong>
+            ${items.map(item => `
+              <div style="display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid var(--border-color);">
+                <span>${escapeHtml(item.description)}</span><strong>${formatAmount(item.amount)}</strong>
+              </div>
+            `).join('')}
+            <div style="display:flex;justify-content:space-between;gap:12px;border-top:2px solid var(--border-color);padding-top:10px;margin-top:8px;font-size:1.08rem;">
+              <strong>Final total</strong><strong>${formatAmount(total)}</strong>
             </div>
           </div>
-          <div style="padding:12px 14px;background:var(--info-light);color:var(--text-secondary);border-radius:var(--radius-md);font-size:.88rem;margin-bottom:18px;">
-            Sandbox only. No real payment method is charged and no money moves.
+
+          <div role="note" style="padding:12px 14px;background:var(--warning-light);color:var(--text-secondary);border-radius:var(--radius-md);font-size:.88rem;margin:16px 0;">
+            Cashfree Sandbox is for testing only. No real money is charged.
           </div>
-          ${notice ? `<p role="status" style="color:var(--text-muted);margin-bottom:16px;">${escapeHtml(notice)}</p>` : ''}
-          <button type="button" id="payNowButton" class="btn-fixup btn-primary-fixup" style="width:100%;">
-            Continue to mock Razorpay · ${formatAmount(booking.totalAmount)}
+          <button type="button" id="startCashfreeCheckout" class="btn-fixup btn-primary-fixup" style="width:100%;">
+            Continue to Cashfree · ${formatAmount(total)}
           </button>
+          <button type="button" id="checkCashfreePayment" class="btn-fixup btn-secondary-fixup btn-sm" style="width:100%;margin-top:10px;">
+            I have completed payment — check status
+          </button>
+          <p id="cashfreeStatus" role="status" style="text-align:center;font-size:.82rem;color:var(--text-muted);margin:10px 0 0;">
+            Order ${escapeHtml(paymentOrder.orderId)} · UPI only
+          </p>
         </section>
       `;
 
-      document.getElementById('payNowButton').addEventListener('click', async event => {
+      document.getElementById('startCashfreeCheckout').addEventListener('click', async event => {
         const button = event.currentTarget;
         button.disabled = true;
-        button.textContent = 'Opening sandbox checkout…';
-
+        button.textContent = 'Opening secure checkout…';
         try {
-          const paymentRequest = {
-              bookingId: booking.id,
-              amount: Number(booking.totalAmount),
-              description: `${booking.serviceName} · ${booking.id}`
-          };
-          const result = window.FixupApi?.isAuthenticated()
-            ? await window.FixupApi.createPaymentLink(paymentRequest)
-            : await fetch('/api/payments/razorpay/create', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(paymentRequest)
-            }).then(async response => {
-              const body = await response.json();
-              if (!response.ok) throw new Error(body.error || 'Could not create a sandbox payment link.');
-              return body;
-            });
-          if (!result.success || !result.shortUrl) throw new Error('The gateway did not return a payment link.');
-          window.location.assign(result.shortUrl);
+          await loadCashfreeSdk();
+          const cashfree = window.Cashfree({ mode: 'sandbox' });
+          await cashfree.checkout({
+            paymentSessionId: paymentOrder.paymentSessionId,
+            redirectTarget: '_self'
+          });
         } catch (error) {
           button.disabled = false;
-          button.textContent = `Continue to mock Razorpay · ${formatAmount(booking.totalAmount)}`;
-          window.FixupToast.show('Checkout unavailable', error.message, 'danger');
+          button.textContent = `Continue to Cashfree · ${formatAmount(total)}`;
+          window.FixupToast.show('Checkout could not open', error.message || 'Please try again.', 'danger');
+        }
+      });
+
+      const status = document.getElementById('cashfreeStatus');
+      loadCashfreeSdk()
+        .then(() => {
+          status.textContent = `Order ${paymentOrder.orderId} · UPI ready`;
+        })
+        .catch(error => {
+          status.textContent = error.message;
+        });
+
+      document.getElementById('checkCashfreePayment').addEventListener('click', async event => {
+        const button = event.currentTarget;
+        const status = document.getElementById('cashfreeStatus');
+        button.disabled = true;
+        status.textContent = 'Checking payment status with Cashfree…';
+        try {
+          const result = await window.FixupApi.verifyCashfreePayment(booking.id, paymentOrder.orderId);
+          if (result.status === 'paid' && result.payment) {
+            renderPaid(result.payment, result.booking);
+            return;
+          }
+          status.textContent = result.status === 'expired'
+            ? 'This checkout session expired. Refresh this page to create a new one.'
+            : 'Payment is not confirmed yet. If you have just paid, wait a moment and check again.';
+        } catch (error) {
+          status.textContent = error.message;
+        } finally {
+          button.disabled = false;
         }
       });
     }
 
-    renderCheckout('');
-
-    const returnedPaymentLinkId = params.get('paymentLinkId');
-    if (!returnedPaymentLinkId || !params.has('paymentCheck')) return;
-
-    const payButton = document.getElementById('payNowButton');
-    payButton.disabled = true;
-    payButton.textContent = 'Verifying sandbox payment…';
+    mount.innerHTML = `
+      <section class="card-fixup" style="padding:28px;text-align:center;">
+        <i class="fa-solid fa-spinner fa-spin" style="font-size:2rem;color:var(--primary);"></i>
+        <p style="margin-top:12px;color:var(--text-muted);">Preparing secure Cashfree checkout…</p>
+      </section>
+    `;
     try {
-      const result = window.FixupApi?.isAuthenticated()
-        ? await window.FixupApi.verifyPayment(booking.id, returnedPaymentLinkId)
-        : await fetch(`/api/payments/razorpay/verify?${new URLSearchParams({ bookingId: booking.id, paymentLinkId: returnedPaymentLinkId }).toString()}`)
-          .then(async response => {
-            const body = await response.json();
-            if (!response.ok) throw new Error(body.error || 'Could not verify the payment.');
-            return body;
-          });
-      if (result.status !== 'paid' || !result.payment) {
-        const detail = result.status === 'pending'
-          ? 'The gateway has not confirmed capture. Payment has not been recorded.'
-          : 'The gateway did not capture this payment. You can try again.';
-        renderCheckout(detail);
-        return;
+      if (!window.FixupApi?.isAuthenticated()) {
+        throw new Error('Sign in to your customer account to open the payment checkout.');
       }
-
-      const recorded = window.FixupStore.recordBookingPayment(booking.id, {
-        amount: Number(booking.totalAmount),
-        method: 'razorpay',
-        reference: result.payment.reference
-      });
-      if (!recorded.success) throw new Error(recorded.message);
-      showPaid(result.payment);
+      if (returnedOrderId) {
+        const verification = await window.FixupApi.verifyCashfreePayment(booking.id, returnedOrderId);
+        if (verification.status === 'paid' && verification.payment) {
+          renderPaid(verification.payment, verification.booking);
+          return;
+        }
+      }
+      const order = await window.FixupApi.createCashfreeOrder(booking.id);
+      renderCheckout(order);
     } catch (error) {
-      renderCheckout(`Payment could not be verified: ${error.message}`);
+      showMessage(
+        'Cashfree checkout unavailable',
+        error.message,
+        '<a class="btn-fixup btn-secondary-fixup btn-sm" href="bookings.html">Back to bookings</a>'
+      );
     }
   });
 })();

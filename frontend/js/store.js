@@ -1178,9 +1178,58 @@
       return { success: true, review };
     }
 
+    finalizeBookingInvoice(bookingId, additionalItems) {
+      const booking = this.getBookingById(bookingId);
+      const session = this.getSession();
+      if (!booking || !session || session.role !== 'SERVICE_PROVIDER' ||
+          session.userId !== booking.providerId || booking.status !== 'in_progress' ||
+          booking.invoice || !Array.isArray(additionalItems) || additionalItems.length > 20) {
+        return null;
+      }
+
+      const quotedAmount = Number(booking.quotedAmount ?? booking.totalAmount);
+      const quotedPaise = Math.round(quotedAmount * 100);
+      const items = [{
+        id: 'service',
+        description: booking.serviceName,
+        amount: quotedAmount
+      }];
+      for (const [index, item] of additionalItems.entries()) {
+        const description = String(item.description || '').trim();
+        const amount = Number(item.amount);
+        if (!description || description.length > 80 || !Number.isFinite(amount) ||
+            amount <= 0 || amount > 100000 || Math.abs(amount * 100 - Math.round(amount * 100)) > 1e-7) {
+          return null;
+        }
+        items.push({ id: `extra-${index + 1}`, description, amount });
+      }
+      const total = Number(items.reduce((sum, item) => sum + item.amount, 0).toFixed(2));
+      if (!Number.isFinite(quotedAmount) || quotedAmount <= 0 ||
+          !Number.isSafeInteger(quotedPaise) || Math.abs(quotedAmount * 100 - quotedPaise) > 1e-7 ||
+          total > 1000000) return null;
+
+      booking.quotedAmount = quotedAmount;
+      booking.totalAmount = total;
+      booking.invoice = {
+        currency: 'INR',
+        items,
+        subtotal: total,
+        total,
+        generatedAt: new Date().toISOString(),
+        generatedByProviderId: session.userId
+      };
+      booking.status = 'completed';
+      booking.statusStep = 5;
+      booking.completedAt = booking.invoice.generatedAt;
+      const provider = this.getProviderById(session.userId);
+      if (provider) provider.completedJobs = (provider.completedJobs || 0) + 1;
+      this.save();
+      return booking;
+    }
+
     recordBookingPayment(bookingId, payment) {
       const booking = this.getBookingById(bookingId);
-      const methods = ['razorpay'];
+      const methods = ['razorpay', 'cashfree'];
       if (!booking) return { success: false, message: 'Booking not found.' };
       const session = this.getSession();
       if (!session || session.role !== 'CUSTOMER' || session.userId !== booking.customerId) {
@@ -1219,21 +1268,12 @@
       const b = this.getBookingById(bookingId);
       const nextStatus = {
         assigned: 'accepted',
-        accepted: 'in_progress',
-        in_progress: 'completed'
+        accepted: 'in_progress'
       };
       if (!b || nextStatus[b.status] !== newStatus) return null;
 
       b.status = newStatus;
       if (stepNumber) b.statusStep = stepNumber;
-
-      // Completed jobs become payable only after the customer completes payment.
-      if (newStatus === 'completed' && b.providerId) {
-        const pro = this.getProviderById(b.providerId);
-        if (pro) {
-          pro.completedJobs = (pro.completedJobs || 0) + 1;
-        }
-      }
 
       this.save();
       return b;

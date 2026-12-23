@@ -15,6 +15,7 @@
 
   const prefix = getPrefix();
   let activeChartFilter = 'weekly';
+  let invoiceBookingId = null;
   const escapeHtml = value => String(value == null ? '' : value)
     .replace(/[&<>"']/g, character => ({
       '&': '&amp;',
@@ -47,6 +48,7 @@
     render9Kpis(pro);
     setupDutyToggle(pro);
     setupKycCountdown(pro);
+    setupCompletionInvoice(pro);
     if (hasProviderHistory) renderEarningsChart();
     renderAssignedJobs(pro);
     renderLoyalCustomers(pro);
@@ -370,6 +372,10 @@
         const id = btn.dataset.id;
         const newStatus = btn.dataset.status;
         const stepNum = Number(btn.dataset.step);
+        if (newStatus === 'completed') {
+          window.openCompletionInvoice?.(id);
+          return;
+        }
         btn.disabled = true;
         let updatedBooking;
         try {
@@ -391,13 +397,132 @@
           return;
         }
 
-        if (newStatus === 'completed') {
-          window.FixupToast.show('Service marked complete', 'The customer can now pay from My Bookings. Earnings are added after payment.', 'success', 5000);
-        } else {
-          window.FixupToast.show('Job updated', 'The booking status has been updated.', 'info');
-        }
+        window.FixupToast.show('Job updated', 'The booking status has been updated.', 'info');
       });
     });
+  }
+
+  function setupCompletionInvoice(pro) {
+    const modal = document.getElementById('completionInvoiceModal');
+    const rows = document.getElementById('invoiceExtraItems');
+    const addButton = document.getElementById('addInvoiceItem');
+    const submitButton = document.getElementById('submitInvoice');
+    if (!modal || !rows || !addButton || !submitButton) return;
+
+    const formatAmount = amount => `₹${Number(amount || 0).toLocaleString('en-IN', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    })}`;
+    const updateTotal = () => {
+      const base = Number(document.getElementById('invoiceBaseAmount').dataset.amount) || 0;
+      const extras = [...rows.querySelectorAll('.invoice-extra-row [data-cost-amount]')]
+        .reduce((sum, input) => sum + (Number(input.value) || 0), 0);
+      document.getElementById('invoiceFinalAmount').textContent = formatAmount(base + extras);
+    };
+
+    function addRow() {
+      if (rows.children.length >= 20) {
+        window.FixupToast.show('Invoice limit reached', 'A final invoice can include at most 20 extra costs.', 'warning');
+        return;
+      }
+      const row = document.createElement('div');
+      row.className = 'invoice-extra-row';
+      row.style.cssText = 'display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,150px) auto;gap:8px;margin-bottom:8px;';
+      row.innerHTML = `
+        <input type="text" maxlength="80" data-cost-description aria-label="Extra material or tool" placeholder="Material or tool">
+        <input type="number" min="0.01" max="100000" step="0.01" inputmode="decimal" data-cost-amount aria-label="Extra cost in rupees" placeholder="Amount ₹">
+        <button type="button" class="btn-fixup btn-secondary-fixup btn-sm" data-remove-cost aria-label="Remove cost item"><i class="fa-solid fa-trash"></i></button>
+      `;
+      rows.appendChild(row);
+      row.addEventListener('input', updateTotal);
+      row.querySelector('[data-remove-cost]').addEventListener('click', () => {
+        row.remove();
+        updateTotal();
+      });
+    }
+
+    function close() {
+      modal.style.display = 'none';
+      invoiceBookingId = null;
+    }
+
+    document.getElementById('closeInvoiceModal')?.addEventListener('click', close);
+    document.getElementById('cancelInvoice')?.addEventListener('click', close);
+    addButton.addEventListener('click', addRow);
+    modal.addEventListener('click', event => {
+      if (event.target === modal) close();
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && modal.style.display === 'flex') close();
+    });
+
+    submitButton.addEventListener('click', async () => {
+      if (!invoiceBookingId) return;
+      const bookingId = invoiceBookingId;
+      const items = [];
+      for (const row of rows.querySelectorAll('.invoice-extra-row')) {
+        const description = row.querySelector('[data-cost-description]').value.trim();
+        const amountText = row.querySelector('[data-cost-amount]').value.trim();
+        if (!description && !amountText) continue;
+        const amount = Number(amountText);
+        const amountPaise = Math.round(amount * 100);
+        if (!description || description.length > 80 || !Number.isFinite(amount) ||
+            amount <= 0 || amount > 100000 || !Number.isSafeInteger(amountPaise) ||
+            Math.abs(amount * 100 - amountPaise) > 1e-7) {
+          window.FixupToast.show('Check the extra costs', 'Each cost needs a description and a valid amount up to ₹100,000.', 'warning');
+          return;
+        }
+        items.push({ description, amount: amountPaise / 100 });
+      }
+
+      submitButton.disabled = true;
+      submitButton.textContent = 'Generating final bill…';
+      try {
+        let updatedBooking;
+        if (window.FixupApi?.isAuthenticated()) {
+          updatedBooking = await window.FixupApi.finalizeInvoice(bookingId, items);
+          window.FixupStore.mergeRemoteBookings([updatedBooking]);
+        } else {
+          updatedBooking = window.FixupStore.finalizeBookingInvoice(bookingId, items);
+        }
+        if (!updatedBooking) throw new Error('The final invoice could not be generated. Refresh and check the job status.');
+        close();
+        renderAssignedJobs(pro);
+        window.FixupToast.show(
+          'Final bill sent to customer',
+          `Invoice total: ${formatAmount(updatedBooking.totalAmount)}. The customer can now pay through Cashfree Sandbox checkout.`,
+          'success',
+          7000
+        );
+      } catch (error) {
+        window.FixupToast.show('Invoice not generated', error.message, 'danger');
+      } finally {
+        submitButton.disabled = false;
+        submitButton.innerHTML = '<i class="fa-solid fa-file-invoice-dollar"></i> Generate final bill';
+      }
+    });
+
+    window.addEventListener('fixup-store-updated', () => updateTotal());
+    window.openCompletionInvoice = openCompletionInvoice;
+
+    function openCompletionInvoice(bookingId) {
+      const booking = window.FixupStore.getBookingById(bookingId);
+      if (!booking || booking.status !== 'in_progress' || booking.providerId !== pro.id) {
+        window.FixupToast.show('Job unavailable', 'Refresh the assigned jobs before generating an invoice.', 'warning');
+        return;
+      }
+      invoiceBookingId = bookingId;
+      const baseAmount = Number(booking.quotedAmount ?? booking.totalAmount);
+      document.getElementById('invoiceBookingSummary').textContent = `${booking.serviceName} · ${booking.id}`;
+      const baseAmountElement = document.getElementById('invoiceBaseAmount');
+      baseAmountElement.textContent = formatAmount(baseAmount);
+      baseAmountElement.dataset.amount = String(baseAmount);
+      rows.replaceChildren();
+      addRow();
+      updateTotal();
+      modal.style.display = 'flex';
+      rows.querySelector('[data-cost-description]')?.focus();
+    }
   }
 
   // Top 5 Loyal Customers

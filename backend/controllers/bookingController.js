@@ -134,11 +134,16 @@ exports.updateStatus = (req, res) => {
   try {
     const { id } = req.params;
     const { status } = req.body;
+    if (status === 'completed') {
+      return res.status(409).json({
+        success: false,
+        error: 'Generate the final invoice to complete this service.'
+      });
+    }
     const booking = db.getBookingById(id);
     const allowedNextStatuses = {
       assigned: ['accepted'],
-      accepted: ['in_progress'],
-      in_progress: ['completed']
+      accepted: ['in_progress']
     };
     if (!booking || booking.providerId !== req.user.userId) {
       return res.status(404).json({ success: false, error: 'Assigned booking not found.' });
@@ -154,6 +159,53 @@ exports.updateStatus = (req, res) => {
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
+};
+
+exports.completeWithInvoice = (req, res) => {
+  const booking = db.getBookingById(req.params.id);
+  if (!booking || booking.providerId !== req.user.userId) {
+    return res.status(404).json({ success: false, error: 'Assigned booking not found.' });
+  }
+  if (booking.status !== 'in_progress' || booking.invoice) {
+    return res.status(409).json({ success: false, error: 'Only an in-progress service can receive its final invoice.' });
+  }
+
+  const items = req.body && req.body.items;
+  if (!Array.isArray(items) || items.length > 20) {
+    return res.status(400).json({ success: false, error: 'Provide up to 20 additional invoice items.' });
+  }
+
+  const additionalItems = [];
+  for (const item of items) {
+    const description = String(item && item.description || '').trim();
+    const amount = Number(item && item.amount);
+    const amountPaise = Math.round(amount * 100);
+    if (!description || description.length > 80 || !Number.isFinite(amount) ||
+        amount <= 0 || amount > 100000 || !Number.isSafeInteger(amountPaise) ||
+        Math.abs(amount * 100 - amountPaise) > 1e-7) {
+      return res.status(400).json({
+        success: false,
+        error: 'Each extra must have a description and a valid positive amount up to ₹100,000.'
+      });
+    }
+    additionalItems.push({ description, amount: amountPaise / 100 });
+  }
+
+  const quotedAmount = Number(booking.quotedAmount ?? booking.totalAmount);
+  const quotedPaise = Math.round(quotedAmount * 100);
+  const finalPaise = quotedPaise +
+    additionalItems.reduce((sum, item) => sum + Math.round(item.amount * 100), 0);
+  if (!Number.isFinite(quotedAmount) || quotedAmount <= 0 ||
+      !Number.isSafeInteger(quotedPaise) || Math.abs(quotedAmount * 100 - quotedPaise) > 1e-7 ||
+      !Number.isSafeInteger(finalPaise) || finalPaise > 100000000) {
+    return res.status(400).json({ success: false, error: 'The final invoice amount is invalid or too high.' });
+  }
+
+  const updated = db.completeBookingWithInvoice(req.params.id, req.user.userId, additionalItems);
+  if (!updated) {
+    return res.status(409).json({ success: false, error: 'The invoice could not be generated for this booking.' });
+  }
+  return res.status(200).json({ success: true, data: updated });
 };
 
 exports.assignProvider = (req, res) => {

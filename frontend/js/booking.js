@@ -237,11 +237,11 @@
         'Booked!',
         `Your emergency booking is confirmed. Booking ID: ${booking.id}. Nearby emergency providers have been alerted.`,
         'success',
-        8000
+        3500
       );
       setTimeout(() => {
         window.location.href = `${prefix}frontend/customer/dashboard.html`;
-      }, 7000);
+      }, 3500);
     });
   }
 

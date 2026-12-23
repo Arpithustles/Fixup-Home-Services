@@ -54,18 +54,18 @@ npm run dev
 | `PATCH` | `/api/bookings/:id/assign` | Reassign a technician to a booking |
 | `POST` | `/api/bookings/:id/review` | Submit a 1–5 star review for a completed, unrated booking |
 
-### ✉️ Email Verification & Hosted Mock Razorpay Checkout
+### ✉️ Email Verification & Cashfree Sandbox Checkout
 | Method | Endpoint | Description |
 |---|---|---|
 | `POST` | `/api/auth/verification/send` | Send a short-lived email verification code |
 | `POST` | `/api/auth/verification/verify` | Verify a code (maximum three attempts) |
-| `POST` | `/api/payments/razorpay/create` | Create a hosted MockGateway payment link for a completed booking |
-| `GET` | `/api/payments/razorpay/return` | Verify the gateway return and redirect the customer to checkout |
-| `GET` | `/api/payments/razorpay/verify` | Re-check the payment link with the gateway before recording payment |
+| `POST` | `/api/payments/cashfree/create` | Create or resume a Cashfree Sandbox order for a completed invoice |
+| `POST` | `/api/payments/cashfree/verify` | Verify order and payment status directly with Cashfree |
+| `POST` | `/api/payments/cashfree/webhook` | Receive payment events after validating the Cashfree signature |
 
 For SMTP delivery, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and optionally `SMTP_FROM` in the environment. Unconfigured non-production mode logs a demo OTP and returns it for the local demo; production mode fails instead of pretending an email was sent.
 
-For sandbox checkout, set `RAZORPAY_MOCK_BASE_URL`, `RAZORPAY_MOCK_USERNAME`, `RAZORPAY_MOCK_KEY_SECRET`, and `APP_BASE_URL` in the root `.env` file. Obtain the values from the supplied gateway documentation; do not put credentials in frontend code or commit populated `.env` files. The server requires HTTPS for the gateway and checks the fetched payment link's captured status, amount, and currency. No webhook is configured by this sandbox, and no real money moves.
+For Cashfree Sandbox checkout, set `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`, `CASHFREE_API_VERSION`, and the public HTTPS `APP_BASE_URL` in Railway's service variables. Register `https://<your-public-domain>/api/payments/cashfree/webhook` as the payment-success webhook URL in Cashfree. Keep credentials server-side and never commit populated `.env` values. Cashfree's hosted checkout is UPI-only; the backend verifies the final amount and payment status before recording payment or provider earnings.
 
 ### ⚡ Admin & Telemetrics Endpoints
 | Method | Endpoint | Description |

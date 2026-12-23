@@ -304,6 +304,45 @@ class Database {
     return null;
   }
 
+  completeBookingWithInvoice(id, providerId, additionalItems) {
+    const booking = this.getBookingById(id);
+    if (!booking || booking.providerId !== providerId || booking.status !== 'in_progress' || booking.invoice) {
+      return null;
+    }
+
+    const quotedAmount = Number(booking.quotedAmount ?? booking.totalAmount);
+    const items = [{
+      id: 'service',
+      description: booking.serviceName,
+      amount: quotedAmount
+    }, ...additionalItems.map((item, index) => ({
+      id: `extra-${index + 1}`,
+      description: item.description,
+      amount: item.amount
+    }))];
+    const totalAmount = Number(items.reduce((sum, item) => sum + item.amount, 0).toFixed(2));
+    if (!Number.isFinite(quotedAmount) || quotedAmount <= 0 ||
+        !Number.isFinite(totalAmount) || totalAmount <= 0) return null;
+
+    booking.quotedAmount = quotedAmount;
+    booking.totalAmount = totalAmount;
+    booking.invoice = {
+      currency: 'INR',
+      items,
+      subtotal: totalAmount,
+      total: totalAmount,
+      generatedAt: new Date().toISOString(),
+      generatedByProviderId: providerId
+    };
+    booking.status = 'completed';
+    booking.statusStep = 5;
+    booking.completedAt = booking.invoice.generatedAt;
+    const provider = this.getProviderById(providerId);
+    if (provider) provider.completedJobs = (provider.completedJobs || 0) + 1;
+    this.save();
+    return booking;
+  }
+
   recordBookingPayment(id, payment) {
     const booking = this.getBookingById(id);
     if (!booking) return { success: false, status: 404, error: 'Booking not found.' };
@@ -313,7 +352,7 @@ class Database {
     if (['paid', 'demo_paid'].includes(booking.paymentStatus)) {
       return { success: false, status: 409, error: 'This booking has already been paid.' };
     }
-    if (!payment || payment.method !== 'razorpay' || !payment.reference ||
+    if (!payment || !['razorpay', 'cashfree'].includes(payment.method) || !payment.reference ||
         Number(payment.amount) !== Number(booking.totalAmount)) {
       return { success: false, status: 400, error: 'Payment details do not match the booking.' };
     }
