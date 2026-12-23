@@ -1,6 +1,6 @@
 /**
  * FIXUP SERVICE PROVIDER DASHBOARD CONTROLLER (provider.js)
- * 9 KPI cards, native canvas earnings analytics, 5 loyal customers,
+ * Provider dashboard metrics, earnings analytics, loyal customers,
  * job progression (Assigned, In Progress, Completed), and 15-day recurring KYC countdown.
  */
 
@@ -34,10 +34,23 @@
       avatarInitials.textContent = pro.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
     }
 
+    const hasProviderHistory = Number(pro.completedJobs) > 0 ||
+      Number(pro.reviewsCount) > 0 ||
+      Number(pro.earnings?.total) > 0;
+    document.getElementById('providerDashboardIntro').textContent = hasProviderHistory
+      ? 'Manage your service requests, earnings, and customer feedback.'
+      : 'Manage service requests and build your customer rating.';
+    document.getElementById('providerNewAccountNote').style.display = hasProviderHistory ? 'none' : 'block';
+    document.querySelectorAll('[data-provider-history]').forEach(card => {
+      card.style.display = hasProviderHistory ? '' : 'none';
+    });
+    document.getElementById('providerEarningsAnalytics').style.display = hasProviderHistory ? '' : 'none';
+    document.getElementById('btnRequestPayout').style.display = hasProviderHistory ? '' : 'none';
+
     render9Kpis(pro);
     setupDutyToggle(pro);
     setupKycCountdown(pro);
-    renderEarningsChart();
+    if (hasProviderHistory) renderEarningsChart();
     renderAssignedJobs(pro);
     renderLoyalCustomers(pro);
     renderReviewsSummary(pro);
@@ -85,9 +98,11 @@
     setVal('kpiEarnings6Months', `₹${e.last6Months.toLocaleString('en-IN')}`);
     setVal('kpiCompletedJobs', pro.completedJobs || 0);
     setVal('kpiPendingJobs', pro.pendingJobs || 0);
-    setVal('kpiAssignedJobs', pro.assignedJobs || 1);
-    setVal('kpiAvgRating', `${pro.rating} ★`);
-    setVal('kpiFeedbackPoints', pro.feedbackPoints || 100);
+    setVal('kpiAssignedJobs', pro.assignedJobs || 0);
+    const ratingsCount = Number(pro.reviewsCount) || 0;
+    setVal('kpiAvgRating', ratingsCount ? `${pro.rating} ★` : '0');
+    setVal('kpiAvgRatingLabel', ratingsCount ? `Avg Customer Rating (${ratingsCount})` : 'Customer Ratings');
+    setVal('kpiFeedbackPoints', pro.feedbackPoints || 0);
   }
 
   function setVal(id, text) {
@@ -347,8 +362,9 @@
     if (!container) return;
 
     const customers = pro.loyalCustomers || [];
+    document.getElementById('providerLoyalCustomersSection').style.display = customers.length ? '' : 'none';
     if (customers.length === 0) {
-      container.innerHTML = '<p style="color: var(--text-muted); padding: 14px 0;">Build relationships with recurring customers to unlock loyalty badges.</p>';
+      container.innerHTML = '';
       return;
     }
 
@@ -376,7 +392,15 @@
     const listContainer = document.getElementById('providerReviewsList');
     if (!listContainer) return;
 
+    const section = document.getElementById('providerReviewsSection');
+    if (!(Number(pro.reviewsCount) > 0)) {
+      section.style.display = 'none';
+      listContainer.replaceChildren();
+      return;
+    }
+
     const reviews = window.FixupStore.data.reviews || [];
+    section.style.display = reviews.length ? '' : 'none';
     listContainer.innerHTML = reviews.map(r => `
       <div style="background: var(--bg-surface-secondary); padding: 16px 20px; border-radius: var(--radius-md); margin-bottom: 12px; border: 1px solid var(--border-color);">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">

@@ -121,8 +121,15 @@ class Database {
     pro.status = pro.status || 'online';
     pro.kycStatus = 'pending';
     pro.completedJobs = 0;
+    pro.pendingJobs = 0;
+    pro.assignedJobs = 0;
     pro.earningsToday = 0;
-    pro.rating = 5.0;
+    pro.earnings = { total: 0, last7Days: 0, last30Days: 0, last6Months: 0, today: 0 };
+    pro.rating = 0;
+    pro.reviewsCount = 0;
+    pro.feedbackPoints = 0;
+    pro.loyalCustomers = [];
+    pro.emergencyProvider = Boolean(pro.emergencyProvider);
     this.data.providers.unshift(pro);
     this.save();
     return pro;

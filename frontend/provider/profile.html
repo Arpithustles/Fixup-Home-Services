@@ -56,8 +56,8 @@
             <div style="font-weight: 700;" id="proProfEmail">rajesh.sharma@fixup.in</div>
           </div>
           <div>
-            <span style="color: var(--text-muted); font-size: 0.8rem; font-weight: 700; text-transform: uppercase;">Active Service Radius</span>
-            <div style="font-weight: 700;">Sector 62, Indirapuram & Noida (8 km radius)</div>
+            <span style="color: var(--text-muted); font-size: 0.8rem; font-weight: 700; text-transform: uppercase;">Service Area</span>
+            <div style="font-weight: 700;" id="proProfCoverage">Not set</div>
           </div>
           <div>
             <span style="color: var(--text-muted); font-size: 0.8rem; font-weight: 700; text-transform: uppercase;">Settlement UPI VPA</span>
@@ -93,6 +93,9 @@
       document.getElementById('proProfPhone').textContent = pro.phone;
       document.getElementById('proProfEmail').textContent = pro.email;
       document.getElementById('proProfUpi').textContent = pro.payoutDetails?.upiId || 'Not added';
+      const areas = Array.isArray(pro.areasServed) ? pro.areasServed : [pro.areasServed].filter(Boolean);
+      document.getElementById('proProfCoverage').textContent =
+        [areas.join(', '), pro.city].filter(Boolean).join(' · ') || pro.location || 'Not set';
 
       const emergencyToggle = document.getElementById('proEmergencyToggle');
       const emergencyStatus = document.getElementById('proEmergencyStatus');

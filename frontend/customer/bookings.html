@@ -193,6 +193,7 @@
         }
 
         mount.innerHTML = filtered.map(b => {
+          const assignedProvider = b.providerId ? window.FixupStore.getProviderById(b.providerId) : null;
           // Status badge
           let badgeClass = 'badge-info';
           if (b.status === 'completed') badgeClass = 'badge-success';
@@ -250,7 +251,9 @@
 
             <div style="background: var(--bg-surface-secondary); padding: 12px 16px; border-radius: var(--radius-md); font-size: 0.88rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
               <div>
-                <strong>Assigned Pro:</strong> ${escapeHtml(b.providerId ? b.providerName : b.isEmergency ? 'Emergency providers alerted' : b.providerName)} • <strong>Date:</strong> ${escapeHtml(b.date)} (${escapeHtml(b.timeSlot)})
+                <strong>Assigned Pro:</strong> ${escapeHtml(b.providerId ? b.providerName : b.isEmergency ? 'Emergency providers alerted' : b.providerName)}
+                ${assignedProvider?.emergencyProvider ? '<span class="badge-fixup badge-danger" style="margin-left:6px;"><i class="fa-solid fa-bolt"></i> Emergency service provider</span>' : ''}
+                • <strong>Date:</strong> ${escapeHtml(b.date)} (${escapeHtml(b.timeSlot)})
                 ${b.providerPhone ? `<br><a href="tel:${escapeHtml(b.providerPhone)}"><i class="fa-solid fa-phone"></i> ${escapeHtml(b.providerPhone)}</a>` : ''}
                 ${b.providerEmail ? ` · <a href="mailto:${escapeHtml(b.providerEmail)}"><i class="fa-solid fa-envelope"></i> ${escapeHtml(b.providerEmail)}</a>` : ''}
                 ${Number.isFinite(Number(b.providerLatitude)) && Number.isFinite(Number(b.providerLongitude)) ? `<br><a target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/?mlat=${b.providerLatitude}&mlon=${b.providerLongitude}#map=15/${b.providerLatitude}/${b.providerLongitude}"><i class="fa-solid fa-map-location-dot"></i> View provider area</a>` : ''}

@@ -36,6 +36,26 @@ test('emergency provider search includes only opted-in providers', () => {
   assert.deepEqual(found.map(provider => provider.id), ['emergency-ready']);
 });
 
+test('new providers start without customer ratings, reviews, or earnings', () => {
+  const originalData = db.data;
+  const originalSave = db.save;
+  db.data = { providers: [] };
+  db.save = () => {};
+
+  try {
+    const provider = db.addProvider({ name: 'New Provider', serviceCategory: 'Plumbing' });
+
+    assert.equal(provider.rating, 0);
+    assert.equal(provider.reviewsCount, 0);
+    assert.equal(provider.completedJobs, 0);
+    assert.equal(provider.earnings.total, 0);
+    assert.equal(provider.emergencyProvider, false);
+  } finally {
+    db.data = originalData;
+    db.save = originalSave;
+  }
+});
+
 test('emergency booking stays pending and targets only matching opted-in providers', async () => {
   const originalData = db.data;
   const originalSave = db.save;

@@ -139,6 +139,41 @@
     const totalSteps = 5;
     const progressLine = document.getElementById('wizardProgressLine');
     let providerData = {};
+    const serviceLocations = {
+      Mumbai: { state: 'Maharashtra', areas: ['Andheri East', 'Andheri West', 'Bandra', 'Borivali', 'Dadar', 'Kandivali', 'Powai', 'Vile Parle'] },
+      Jaipur: { state: 'Rajasthan', areas: ['C-Scheme', 'Jagatpura', 'Malviya Nagar', 'Mansarovar', 'Raja Park', 'Sodala', 'Vaishali Nagar'] },
+      Dehradun: { state: 'Uttarakhand', areas: ['Clement Town', 'Jakhan', 'Patel Nagar', 'Rajpur Road', 'Race Course', 'Sahastradhara Road', 'Vasant Vihar'] },
+      Noida: { state: 'Uttar Pradesh', areas: ['Sector 18', 'Sector 50', 'Sector 62', 'Sector 76', 'Sector 100', 'Sector 137', 'Sector 150'] },
+      'Greater Noida': { state: 'Uttar Pradesh', areas: ['Alpha', 'Beta', 'Delta', 'Gamma', 'Knowledge Park', 'Pari Chowk', 'Techzone IV'] },
+      Ghaziabad: { state: 'Uttar Pradesh', areas: ['Govind Puram', 'Indirapuram', 'Kavi Nagar', 'Muradnagar', 'Raj Nagar', 'Sanjay Nagar', 'Vaishali', 'Vasundhara'] },
+      Delhi: { state: 'Delhi', areas: ['Dwarka', 'Janakpuri', 'Karol Bagh', 'Lajpat Nagar', 'Mayur Vihar', 'Rohini', 'Saket', 'Vasant Kunj'] },
+      Gurugram: { state: 'Haryana', areas: ['DLF Phase 1', 'DLF Phase 2', 'DLF Phase 3', 'Palam Vihar', 'Sector 14', 'Sector 56', 'Sector 57', 'Sohna Road'] },
+      Faridabad: { state: 'Haryana', areas: ['Greenfield Colony', 'NIT', 'Old Faridabad', 'Sector 15', 'Sector 16', 'Sector 21', 'Sector 28', 'Greater Faridabad'] },
+      Lucknow: { state: 'Uttar Pradesh', areas: ['Alambagh', 'Aliganj', 'Gomti Nagar', 'Hazratganj', 'Indira Nagar', 'Jankipuram', 'Rajajipuram'] },
+      Bhopal: { state: 'Madhya Pradesh', areas: ['Arera Colony', 'Bairagarh', 'Bawadiya Kalan', 'Kolar Road', 'MP Nagar', 'New Market', 'Shahpura'] }
+    };
+    const citySelect = document.getElementById('proCity');
+    const stateInput = document.getElementById('proState');
+    const areaSelect = document.getElementById('proAreas');
+
+    Object.keys(serviceLocations).forEach(city => {
+      const option = document.createElement('option');
+      option.value = city;
+      option.textContent = city;
+      citySelect.appendChild(option);
+    });
+
+    citySelect.addEventListener('change', () => {
+      const selectedLocation = serviceLocations[citySelect.value];
+      stateInput.value = selectedLocation ? selectedLocation.state : '';
+      areaSelect.replaceChildren(new Option('Select your main service area', ''));
+      if (!selectedLocation) {
+        areaSelect.disabled = true;
+        return;
+      }
+      selectedLocation.areas.forEach(area => areaSelect.add(new Option(area, area)));
+      areaSelect.disabled = false;
+    });
 
     function showStep(step) {
       currentStep = step;
@@ -219,7 +254,7 @@
     // Step 2: Address
     document.getElementById('btnStep2Prev')?.addEventListener('click', () => showStep(1));
     document.getElementById('btnStep2Next')?.addEventListener('click', () => {
-      const city = document.getElementById('proCity').value.trim();
+      const city = citySelect.value;
       const state = document.getElementById('proState').value.trim();
       const pincode = document.getElementById('proPincode').value.trim();
       const fullAddress = document.getElementById('proFullAddress').value.trim();
@@ -244,8 +279,9 @@
       const primaryCategory = document.getElementById('proCategory').value;
       const experienceYears = Number(document.getElementById('proExp').value) || 1;
       const charges = document.getElementById('proCharges').value.trim();
-      const areas = document.getElementById('proAreas').value.trim();
+      const areas = areaSelect.value;
       const desc = document.getElementById('proDesc').value.trim();
+      const emergencyProvider = document.getElementById('proEmergencyProvider').value === 'yes';
 
       if (!primaryCategory || !charges || !areas) {
         window.FixupToast.show('Missing Professional Info', 'Please specify your trade, charges, and service areas.', 'warning');
@@ -257,6 +293,7 @@
       providerData.experienceYears = experienceYears;
       providerData.charges = charges;
       providerData.areasServed = areas;
+      providerData.emergencyProvider = emergencyProvider;
       providerData.serviceDescription = desc;
       providerData.workingHours = document.getElementById('proWorkingHours')?.value || '9:00 AM - 8:00 PM';
       providerData.availableDays = document.getElementById('proAvailableDays')?.value || 'All 7 Days';
@@ -289,7 +326,9 @@
       document.getElementById('revName').textContent = providerData.name;
       document.getElementById('revContact').textContent = `${providerData.email} • ${providerData.phone}`;
       document.getElementById('revCategory').textContent = `${providerData.serviceCategory} (${providerData.experienceYears} Yrs Exp)`;
-      document.getElementById('revAddress').textContent = `${providerData.fullAddress}, ${providerData.city} - ${providerData.pincode}`;
+      document.getElementById('revEmergencyProvider').textContent = providerData.emergencyProvider ? 'Yes — listed for priority requests' : 'No';
+      document.getElementById('revAddress').textContent = `${providerData.fullAddress}, ${providerData.city}, ${providerData.state} - ${providerData.pincode}`;
+      document.getElementById('revServiceArea').textContent = `${providerData.areasServed}, ${providerData.city}`;
       document.getElementById('revKyc').textContent = `${providerData.idType} (${providerData.idNumber}) - Document Upload Verified`;
       document.getElementById('revPayoutUpi').textContent = upiId;
 
@@ -311,12 +350,12 @@
       window._pendingProvider = {
         id: 'pro-' + Math.floor(100 + Math.random() * 900),
         avatar: 'https://images.unsplash.com/photo-1540569014015-19a7be504e3a?auto=format&fit=crop&w=300&q=80',
-        rating: 5.0,
+        rating: 0,
         reviewsCount: 0,
         completedJobs: 0,
         pendingJobs: 0,
         assignedJobs: 0,
-        feedbackPoints: 100,
+        feedbackPoints: 0,
         status: 'online',
         kycStatus: 'pending_admin_approval', // Pending KYC Admin Approval!
         lastKycDate: new Date().toISOString(),

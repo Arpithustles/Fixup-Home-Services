@@ -125,12 +125,15 @@
 
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
             <div class="form-group">
-              <label class="form-label form-label-required">City / Region</label>
-              <input type="text" id="proCity" class="form-control-fixup" placeholder="e.g. Noida / Greater Noida" required>
+              <label class="form-label form-label-required" for="proCity">Service City</label>
+              <select id="proCity" class="form-select-fixup" required>
+                <option value="" selected disabled>Select your city</option>
+              </select>
             </div>
             <div class="form-group">
-              <label class="form-label form-label-required">State</label>
-              <input type="text" id="proState" class="form-control-fixup" placeholder="e.g. Uttar Pradesh" required>
+              <label class="form-label" for="proState">State / UT</label>
+              <input type="text" id="proState" class="form-control-fixup" placeholder="Selected city state" readonly>
+              <span class="form-help">Filled automatically from your service city.</span>
             </div>
           </div>
 
@@ -195,8 +198,19 @@
           </div>
 
           <div class="form-group">
-            <label class="form-label form-label-required">Service Neighborhoods / Areas Covered</label>
-            <input type="text" id="proAreas" class="form-control-fixup" placeholder="e.g. Sector 18, 62, Indirapuram, Vaishali" required>
+            <label class="form-label form-label-required" for="proAreas">Main service area</label>
+            <select id="proAreas" class="form-select-fixup" required disabled>
+              <option value="" selected>Select a city first</option>
+            </select>
+          </div>
+
+          <div class="form-group" style="padding: 16px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-surface-secondary);">
+            <label class="form-label form-label-required" for="proEmergencyProvider">Would you like to become an emergency service provider?</label>
+            <select id="proEmergencyProvider" class="form-select-fixup" required>
+              <option value="no" selected>No</option>
+              <option value="yes">Yes</option>
+            </select>
+            <span class="form-help">You can change this anytime from your provider profile.</span>
           </div>
 
           <div class="form-group">
@@ -280,8 +294,16 @@
               <span class="review-val" id="revCategory"></span>
             </div>
             <div class="review-row">
+              <span class="review-label">Emergency Requests:</span>
+              <span class="review-val" id="revEmergencyProvider"></span>
+            </div>
+            <div class="review-row">
               <span class="review-label">Address:</span>
               <span class="review-val" id="revAddress"></span>
+            </div>
+            <div class="review-row">
+              <span class="review-label">Service Area:</span>
+              <span class="review-val" id="revServiceArea"></span>
             </div>
             <div class="review-row">
               <span class="review-label">KYC Document:</span>

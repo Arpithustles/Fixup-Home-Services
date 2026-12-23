@@ -31,7 +31,7 @@
             <h1 style="font-size: 2rem; font-weight: 900; margin: 6px 0 2px 0;">
               Welcome back, <span id="proWelcomeName">Rajesh</span>!
             </h1>
-            <p style="color: var(--text-muted); font-size: 0.9rem; margin: 0;">
+            <p id="providerDashboardIntro" style="color: var(--text-muted); font-size: 0.9rem; margin: 0;">
               Manage your daily household job leads, track 85% net earnings, and withdraw payouts.
             </p>
           </div>
@@ -54,21 +54,25 @@
         </div>
       </div>
 
-      <!-- 9 Overview Statistic Cards -->
+      <div id="providerNewAccountNote" class="card-fixup" style="display: none; margin-bottom: 24px;">
+        Welcome to Fixup. Earnings and performance trends will appear after your first completed, paid job.
+      </div>
+
+      <!-- Provider Overview Statistics -->
       <div class="provider-stats-grid">
-        <div class="pro-stat-card">
+        <div class="pro-stat-card" data-provider-history>
           <div class="pro-stat-val" style="color: var(--success);" id="kpiTotalEarnings">₹1,84,500</div>
           <div class="pro-stat-label">Total Net Earnings</div>
         </div>
-        <div class="pro-stat-card">
+        <div class="pro-stat-card" data-provider-history>
           <div class="pro-stat-val" style="color: var(--primary);" id="kpiEarnings7Days">₹8,650</div>
           <div class="pro-stat-label">Last 7 Days</div>
         </div>
-        <div class="pro-stat-card">
+        <div class="pro-stat-card" data-provider-history>
           <div class="pro-stat-val" id="kpiEarnings30Days">₹34,200</div>
           <div class="pro-stat-label">Last 30 Days</div>
         </div>
-        <div class="pro-stat-card">
+        <div class="pro-stat-card" data-provider-history>
           <div class="pro-stat-val" id="kpiEarnings6Months">₹1,72,000</div>
           <div class="pro-stat-label">Last 6 Months</div>
         </div>
@@ -86,16 +90,16 @@
         </div>
         <div class="pro-stat-card">
           <div class="pro-stat-val" style="color: var(--accent);" id="kpiAvgRating">4.94 ★</div>
-          <div class="pro-stat-label">Avg Customer Rating</div>
+          <div class="pro-stat-label" id="kpiAvgRatingLabel">Avg Customer Rating</div>
         </div>
-        <div class="pro-stat-card">
+        <div class="pro-stat-card" data-provider-history>
           <div class="pro-stat-val" style="color: #8b5cf6;" id="kpiFeedbackPoints">980</div>
           <div class="pro-stat-label">Quality Points</div>
         </div>
       </div>
 
       <!-- Interactive Earnings Analytics Chart -->
-      <div class="chart-card-wrapper">
+      <div class="chart-card-wrapper" id="providerEarningsAnalytics">
         <div class="chart-header-row">
           <div>
             <h3 style="font-size: 1.35rem; font-weight: 800; margin: 0 0 4px 0;">Earnings & Performance Trends</h3>
@@ -128,7 +132,7 @@
       </div>
 
       <!-- Top 5 Loyal Customers Section -->
-      <div class="card-fixup" style="margin-bottom: 40px;">
+      <div class="card-fixup" id="providerLoyalCustomersSection" style="margin-bottom: 40px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
           <div>
             <span class="badge-fixup badge-primary">Repeat Business</span>
@@ -143,7 +147,7 @@
       </div>
 
       <!-- Feedback & Ratings -->
-      <div class="card-fixup">
+      <div class="card-fixup" id="providerReviewsSection">
         <h3 style="font-size: 1.35rem; font-weight: 800; margin-bottom: 16px;">Recent Customer Feedback & Reviews</h3>
         <div id="providerReviewsList">
           <!-- Populated dynamically -->

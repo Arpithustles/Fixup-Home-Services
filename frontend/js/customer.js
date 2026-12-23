@@ -97,6 +97,7 @@
     }
 
     container.innerHTML = active.map(b => {
+      const assignedProvider = b.providerId ? window.FixupStore.getProviderById(b.providerId) : null;
       const steps = b.isEmergency
         ? [
           '1. Emergency Request Sent',
@@ -162,7 +163,10 @@
                 <i class="fa-solid fa-user-shield"></i>
               </div>
               <div>
-                <div style="font-weight: 800; font-size: 0.95rem;">${escapeHtml(b.providerId ? b.providerName : pendingEmergency ? 'Emergency providers alerted' : b.providerName)}</div>
+                <div style="font-weight: 800; font-size: 0.95rem;">
+                  ${escapeHtml(b.providerId ? b.providerName : pendingEmergency ? 'Emergency providers alerted' : b.providerName)}
+                  ${assignedProvider?.emergencyProvider ? '<span class="badge-fixup badge-danger" style="margin-left:6px;"><i class="fa-solid fa-bolt"></i> Emergency service provider</span>' : ''}
+                </div>
                 <div style="font-size: 0.8rem; color: var(--text-muted);">${pendingEmergency ? 'A matching professional can accept this request.' : 'Assigned Verified Professional'}</div>
                 ${b.providerPhone ? `<a href="tel:${escapeHtml(b.providerPhone)}" style="font-size:.82rem;margin-right:12px;">${escapeHtml(b.providerPhone)}</a>` : ''}
                 ${b.providerEmail ? `<a href="mailto:${escapeHtml(b.providerEmail)}" style="font-size:.82rem;">${escapeHtml(b.providerEmail)}</a>` : ''}

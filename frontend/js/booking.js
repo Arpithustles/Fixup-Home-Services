@@ -361,7 +361,11 @@
         nearbyProvidersList.innerHTML = matches.length
           ? matches.map(provider => `
             <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--border-color);border-radius:var(--radius-md);">
-              <span><strong>${escapeHtml(provider.name)}</strong><br><small style="color:var(--text-muted);">${escapeHtml(provider.rating)} ★ · ${escapeHtml(provider.experienceYears)} years' experience</small></span>
+              <span>
+                <strong>${escapeHtml(provider.name)}</strong>
+                ${provider.emergencyProvider ? '<span class="badge-fixup badge-danger" style="margin-left:6px;"><i class="fa-solid fa-bolt"></i> Emergency service provider</span>' : ''}
+                <br><small style="color:var(--text-muted);">${Number(provider.reviewsCount) > 0 ? `${escapeHtml(provider.rating)} ★ (${escapeHtml(provider.reviewsCount)} ratings)` : '0 customer ratings'} · ${escapeHtml(provider.areasServed || provider.city || 'Service area not listed')} · ${escapeHtml(provider.experienceYears)} years' experience</small>
+              </span>
               <span style="font-weight:700;white-space:nowrap;">${provider.distanceKm.toFixed(1)} km</span>
             </div>
           `).join('')
