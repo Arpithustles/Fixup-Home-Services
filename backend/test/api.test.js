@@ -280,11 +280,19 @@ test('authenticated customer and providers share emergency dispatch and booking 
     const declined = await decline.json();
     assert.equal(decline.status, 200);
     assert.ok(declined.data.declinedProviderIds.includes('pro-api-2'));
+    const missingCancel = await patch('/api/bookings/FX-DOES-NOT-EXIST/cancel', {
+      reason: 'Missing booking'
+    }, customerSession.data.token);
+    assert.equal(missingCancel.status, 404);
     const cancel = await patch(`/api/bookings/${secondBooking.data.id}/cancel`, {
       reason: 'No longer needed'
     }, customerSession.data.token);
     assert.equal(cancel.status, 200);
     assert.equal((await cancel.json()).data.status, 'cancelled');
+    const duplicateCancel = await patch(`/api/bookings/${secondBooking.data.id}/cancel`, {
+      reason: 'Already cancelled'
+    }, customerSession.data.token);
+    assert.equal(duplicateCancel.status, 409);
 
     emailService.sendRegistrationOtp = async () => ({ mode: 'DEV_LOGGED' });
     const sendOtp = await post('/api/auth/verification/send', {

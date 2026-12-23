@@ -1020,8 +1020,9 @@
 
     mergeRemoteBookings(bookings) {
       let updated = false;
-      this.data.bookings = this.data.bookings || [];
-      (bookings || []).forEach(remoteBooking => {
+      this.data.bookings = Array.isArray(this.data.bookings) ? this.data.bookings : [];
+      (Array.isArray(bookings) ? bookings : []).forEach(remoteBooking => {
+        if (!remoteBooking || typeof remoteBooking !== 'object' || !remoteBooking.id) return;
         const existing = this.getBookingById(remoteBooking.id);
         if (!existing) {
           this.data.bookings.unshift(remoteBooking);

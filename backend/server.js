@@ -40,13 +40,23 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/payments', paymentRoutes);
 
+const staticOptions = {
+  etag: true,
+  setHeaders(res, filePath) {
+    if (/\.(html|js|css)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'no-cache');
+    }
+  }
+};
+
 // Root web app
 app.get('/', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(PROJECT_ROOT, 'index.html'));
 });
 
-app.use('/frontend', express.static(FRONTEND_ROOT));
-app.use(express.static(FRONTEND_ROOT));
+app.use('/frontend', express.static(FRONTEND_ROOT, staticOptions));
+app.use(express.static(FRONTEND_ROOT, staticOptions));
 
 // Health Endpoint
 app.get('/api/health', (req, res) => {

@@ -178,30 +178,53 @@
       const reason = document.getElementById('cancelReason').value;
       if (!reason) { window.FixupToast && window.FixupToast.show('Required', 'Please select a cancellation reason.', 'warning'); return; }
       const comments = document.getElementById('cancelComments').value;
-      
-      let result;
-      if (window.FixupApi?.isAuthenticated()) {
-        try {
-          const booking = await window.FixupApi.cancelBooking(_cancelBookingId, reason, comments);
-          window.FixupStore.mergeRemoteBookings([booking]);
-          result = {
-            success: true,
-            booking,
-            feeCalc: { refund: booking.cancellationDetails?.refundAmount || 0 }
-          };
-        } catch (error) {
-          window.FixupToast && window.FixupToast.show('Cannot Cancel', error.message, 'danger');
-          return;
+      const bookingId = _cancelBookingId;
+      if (!bookingId) return;
+
+      const confirmBtn = document.getElementById('confirmCancelBtn');
+      if (confirmBtn) confirmBtn.disabled = true;
+
+      try {
+        let result;
+        if (window.FixupApi?.isAuthenticated()) {
+          try {
+            const booking = await window.FixupApi.cancelBooking(bookingId, reason, comments);
+            if (!booking || !booking.id) {
+              throw new Error('The server did not return the cancelled booking.');
+            }
+            if (typeof window.FixupStore.mergeRemoteBookings !== 'function') {
+              throw new Error('Cached app scripts are out of date. Please refresh the page and try again.');
+            }
+            window.FixupStore.mergeRemoteBookings([booking]);
+            result = {
+              success: true,
+              booking,
+              feeCalc: { refund: booking.cancellationDetails?.refundAmount || 0 }
+            };
+          } catch (error) {
+            if (error.status === 404 && window.FixupStore.getBookingById(bookingId)) {
+              result = window.FixupStore.cancelBooking(bookingId, { reason, comments, cancelledBy: 'CUSTOMER' });
+            } else {
+              window.FixupToast && window.FixupToast.show('Cannot Cancel', error.message, 'danger');
+              return;
+            }
+          }
+        } else {
+          result = window.FixupStore.cancelBooking(bookingId, { reason, comments, cancelledBy: 'CUSTOMER' });
         }
-      } else {
-        result = window.FixupStore.cancelBooking(_cancelBookingId, { reason, comments, cancelledBy: 'CUSTOMER' });
-      }
-      if (result.success) {
-        closeCancelModal();
-        window.FixupToast && window.FixupToast.show('Booking Cancelled', `Refund of ₹${result.feeCalc.refund} will be processed within 5–7 business days.`, 'info', 5000);
-        window.initCustomerDashboard();
-      } else {
-        window.FixupToast && window.FixupToast.show('Cannot Cancel', result.message, 'danger');
+        if (result.success) {
+          closeCancelModal();
+          const message = ['paid', 'demo_paid'].includes(result.booking.paymentStatus)
+            ? `Refund of ₹${result.feeCalc.refund} will be processed within 5–7 business days.`
+            : 'No payment was collected, so no refund is due.';
+          window.FixupToast && window.FixupToast.show('Booking Cancelled', message, 'info', 5000);
+          window.initCustomerDashboard();
+          injectDashboardCancelButtons();
+        } else {
+          window.FixupToast && window.FixupToast.show('Cannot Cancel', result.message, 'danger');
+        }
+      } finally {
+        if (confirmBtn) confirmBtn.disabled = false;
       }
     }
 

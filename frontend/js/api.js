@@ -181,6 +181,9 @@
       ])
       : Promise.resolve(null);
     const bookings = await bookingsRequest;
+    if (typeof store.mergeRemoteBookings !== 'function') {
+      throw new Error('Cached app scripts are out of date. Please refresh the page to sync bookings.');
+    }
     store.mergeRemoteBookings(bookings);
 
     if (session.role === 'SERVICE_PROVIDER') {

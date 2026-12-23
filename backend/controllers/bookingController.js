@@ -234,6 +234,13 @@ exports.cancelBooking = (req, res) => {
   if (!reason) {
     return res.status(400).json({ success: false, error: 'A cancellation reason is required.' });
   }
+  const existing = db.getBookingById(req.params.id);
+  if (!existing) {
+    return res.status(404).json({ success: false, error: 'Booking not found.' });
+  }
+  if (existing.customerId !== req.user.userId) {
+    return res.status(403).json({ success: false, error: 'You cannot cancel another customer’s booking.' });
+  }
   const updated = db.cancelBooking(req.params.id, req.user.userId, {
     reason,
     comments: String((req.body || {}).comments || '').trim()

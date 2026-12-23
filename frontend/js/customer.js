@@ -22,6 +22,8 @@
       "'": '&#39;'
     })[character]);
 
+  let storeListenerBound = false;
+
   window.initCustomerDashboard = function () {
     // Role check
     const session = window.FixupStore.getSession();
@@ -43,12 +45,15 @@
     renderBookingHistory();
     window.FixupApi?.startBookingSync();
 
-    // Listen for state changes across tabs
-    window.addEventListener('fixup-store-updated', () => {
-      renderMetrics();
-      renderActiveBookings();
-      renderBookingHistory();
-    });
+    // Listen for state changes across tabs (bind once)
+    if (!storeListenerBound) {
+      storeListenerBound = true;
+      window.addEventListener('fixup-store-updated', () => {
+        renderMetrics();
+        renderActiveBookings();
+        renderBookingHistory();
+      });
+    }
   };
 
   function renderMetrics() {

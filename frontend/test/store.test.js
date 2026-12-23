@@ -102,3 +102,35 @@ test('provider final invoice includes extra costs and is locked after completion
   assert.equal(payment.success, true);
   assert.equal(booking.paymentStatus, 'paid');
 });
+
+test('mergeRemoteBookings safely ignores invalid entries and syncs cancellations', () => {
+  const store = createStore(null);
+  assert.equal(store.mergeRemoteBookings(null), false);
+  assert.equal(store.mergeRemoteBookings([null, undefined, {}, 'invalid']), false);
+
+  const merged = store.mergeRemoteBookings([
+    undefined,
+    {
+      id: 'FX-SYNC-CANCEL',
+      customerId: 'cust-201',
+      status: 'pending',
+      totalAmount: 500,
+      paymentStatus: 'unpaid'
+    }
+  ]);
+  assert.equal(merged, true);
+  assert.equal(store.getBookingById('FX-SYNC-CANCEL').status, 'pending');
+
+  const updated = store.mergeRemoteBookings([{
+    id: 'FX-SYNC-CANCEL',
+    customerId: 'cust-201',
+    status: 'cancelled',
+    statusStep: 0,
+    totalAmount: 500,
+    paymentStatus: 'unpaid',
+    cancellationDetails: { reason: 'Changed my mind', refundAmount: 0 }
+  }]);
+  assert.equal(updated, true);
+  assert.equal(store.getBookingById('FX-SYNC-CANCEL').status, 'cancelled');
+  assert.equal(store.getBookingById('FX-SYNC-CANCEL').cancellationDetails.refundAmount, 0);
+});
