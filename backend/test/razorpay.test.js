@@ -42,6 +42,7 @@ function stubDatabase() {
   db.data = {
     bookings: [{
       id: 'FX-2345',
+      customerId: 'cust-test',
       status: 'completed',
       totalAmount: 500,
       paymentStatus: 'unpaid',
@@ -84,6 +85,7 @@ test('hosted checkout verifies captured amount before recording payment and earn
 
     const createResponse = response();
     await paymentController.createRazorpayPayment({
+      user: { userId: 'cust-test', role: 'CUSTOMER' },
       body: { bookingId: 'FX-2345', amount: 500, description: 'AC repair' }
     }, createResponse);
 
@@ -121,6 +123,7 @@ test('hosted checkout verifies captured amount before recording payment and earn
 
     const verifyResponse = response();
     await paymentController.verifyRazorpayPayment({
+      user: { userId: 'cust-test', role: 'CUSTOMER' },
       query: { bookingId: 'FX-2345', paymentLinkId: 'plink_test_123' }
     }, verifyResponse);
     assert.equal(verifyResponse.payload.status, 'paid');
@@ -156,6 +159,7 @@ test('checkout rejects a captured payment with a mismatched amount', async () =>
 
     const verifyResponse = response();
     await paymentController.verifyRazorpayPayment({
+      user: { userId: 'cust-test', role: 'CUSTOMER' },
       query: { bookingId: 'FX-2345', paymentLinkId: 'plink_wrong_amount' }
     }, verifyResponse);
 
@@ -185,6 +189,7 @@ test('checkout cannot be created for a backend booking that is not complete', as
 
     const createResponse = response();
     await paymentController.createRazorpayPayment({
+      user: { userId: 'cust-test', role: 'CUSTOMER' },
       body: { bookingId: 'FX-2345', amount: 500 }
     }, createResponse);
 
@@ -222,6 +227,7 @@ test('authorized gateway payments remain pending and do not credit provider earn
 
     const verifyResponse = response();
     await paymentController.verifyRazorpayPayment({
+      user: { userId: 'cust-test', role: 'CUSTOMER' },
       query: { bookingId: 'FX-2345', paymentLinkId: 'plink_authorized' }
     }, verifyResponse);
 

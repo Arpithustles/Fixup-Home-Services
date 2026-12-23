@@ -111,6 +111,7 @@
 
   <script src="../js/theme.js"></script>
   <script src="../js/store.js"></script>
+  <script src="../js/api.js"></script>
   <script src="../js/app.js"></script>
   <script>
     let _cancelBookingId = null;
@@ -149,12 +150,28 @@
       _cancelBookingId = null;
     }
 
-    function confirmCancellation() {
+    async function confirmCancellation() {
       const reason = document.getElementById('cancelReason').value;
       if (!reason) { window.FixupToast && window.FixupToast.show('Required', 'Please select a cancellation reason.', 'warning'); return; }
       const comments = document.getElementById('cancelComments').value;
       
-      const result = window.FixupStore.cancelBooking(_cancelBookingId, { reason, comments, cancelledBy: 'CUSTOMER' });
+      let result;
+      if (window.FixupApi?.isAuthenticated()) {
+        try {
+          const booking = await window.FixupApi.cancelBooking(_cancelBookingId, reason, comments);
+          window.FixupStore.mergeRemoteBookings([booking]);
+          result = {
+            success: true,
+            booking,
+            feeCalc: { refund: booking.cancellationDetails?.refundAmount || 0 }
+          };
+        } catch (error) {
+          window.FixupToast && window.FixupToast.show('Cannot Cancel', error.message, 'danger');
+          return;
+        }
+      } else {
+        result = window.FixupStore.cancelBooking(_cancelBookingId, { reason, comments, cancelledBy: 'CUSTOMER' });
+      }
       if (result.success) {
         closeCancelModal();
         const message = ['paid', 'demo_paid'].includes(result.booking.paymentStatus)
@@ -283,16 +300,25 @@
       document.getElementById('closeReviewModal').addEventListener('click', () => {
         reviewModal.style.display = 'none';
       });
-      document.getElementById('reviewForm').addEventListener('submit', event => {
+      document.getElementById('reviewForm').addEventListener('submit', async event => {
         event.preventDefault();
-        const result = window.FixupStore.submitReview(
-          document.getElementById('reviewBookingId').value,
-          document.getElementById('reviewRating').value,
-          document.getElementById('reviewContent').value
-        );
-        if (!result.success) {
-          window.FixupToast.show('Review not submitted', result.message, 'warning');
-          return;
+        const bookingId = document.getElementById('reviewBookingId').value;
+        const rating = document.getElementById('reviewRating').value;
+        const content = document.getElementById('reviewContent').value;
+        if (window.FixupApi?.isAuthenticated()) {
+          try {
+            const review = await window.FixupApi.submitReview(bookingId, rating, content);
+            window.FixupStore.applyRemoteReview(review);
+          } catch (error) {
+            window.FixupToast.show('Review not submitted', error.message, 'warning');
+            return;
+          }
+        } else {
+          const result = window.FixupStore.submitReview(bookingId, rating, content);
+          if (!result.success) {
+            window.FixupToast.show('Review not submitted', result.message, 'warning');
+            return;
+          }
         }
         reviewModal.style.display = 'none';
         window.FixupToast.show('Thank you for your feedback', 'Your rating has been added to the professional’s profile.', 'success');
@@ -313,6 +339,8 @@
       });
 
       render();
+      window.addEventListener('fixup-store-updated', render);
+      window.FixupApi?.startBookingSync();
     });
   </script>
 </body>

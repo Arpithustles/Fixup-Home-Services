@@ -1,0 +1,70 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const storeScript = fs.readFileSync(path.join(__dirname, '..', 'js', 'store.js'), 'utf8');
+
+function createStore(initialData, api) {
+  const values = new Map();
+  if (initialData) values.set('fixup_enterprise_data_v2', JSON.stringify(initialData));
+  const localStorage = {
+    getItem: key => values.has(key) ? values.get(key) : null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: key => values.delete(key)
+  };
+  const window = {
+    FixupApi: api,
+    addEventListener() {},
+    dispatchEvent() {},
+    location: {}
+  };
+  vm.runInNewContext(storeScript, { window, localStorage, CustomEvent: class CustomEvent {} });
+  return window.FixupStore;
+}
+
+test('fresh browser seed includes opted-in demo providers for every emergency category', () => {
+  const store = createStore(null);
+  const categories = ['Electrical', 'Plumbing', 'Carpentry', 'AC Repair', 'Cleaning', 'Painting', 'Other Services'];
+
+  categories.forEach(category => {
+    assert.ok(store.getProviders().some(provider =>
+      provider.serviceCategory === category &&
+      provider.status === 'online' &&
+      provider.kycStatus === 'verified' &&
+      provider.emergencyProvider === true
+    ), `Expected an emergency-ready demo provider for ${category}`);
+  });
+});
+
+test('legacy browser data gets emergency and review migrations without overriding opt-out', () => {
+  const store = createStore({
+    services: Array(10).fill({ id: 'existing-service' }),
+    providers: [
+      { id: 'pro-101', emergencyProvider: false },
+      { id: 'pro-102' }
+    ],
+    customers: [],
+    bookings: [],
+    reviews: [{ id: 'rev-1' }],
+    config: { cancellationPolicy: {} }
+  });
+  const providers = store.getProviders();
+  const reviews = store.data.reviews;
+
+  assert.equal(providers.find(provider => provider.id === 'pro-101').emergencyProvider, false);
+  assert.equal(providers.find(provider => provider.id === 'pro-102').emergencyProvider, true);
+  assert.ok(providers.some(provider => provider.id === 'pro-110'));
+  assert.equal(reviews.find(review => review.id === 'rev-1').providerId, 'pro-103');
+  assert.ok(reviews.some(review => review.providerId === 'pro-110'));
+});
+
+test('clearing a browser session also clears its API token', () => {
+  let tokenCleared = false;
+  const store = createStore(null, { clearToken: () => { tokenCleared = true; } });
+
+  store.clearSession();
+
+  assert.equal(tokenCleared, true);
+});

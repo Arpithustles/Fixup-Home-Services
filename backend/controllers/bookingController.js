@@ -4,7 +4,24 @@ const emailService = require('../services/emailService');
 
 exports.getAllBookings = (req, res) => {
   try {
-    const bookings = db.getBookings();
+    const bookings = db.getBookings().filter(booking => {
+      if (req.user.role === 'CUSTOMER') return booking.customerId === req.user.userId;
+      if (req.user.role === 'SERVICE_PROVIDER') {
+        return booking.providerId === req.user.userId ||
+          (booking.providerCandidateIds || []).includes(req.user.userId) ||
+          (booking.emergencyAlertProviderIds || []).includes(req.user.userId);
+      }
+      return false;
+    }).map(booking => {
+      if (req.user.role !== 'SERVICE_PROVIDER' || booking.providerId === req.user.userId) return booking;
+      return {
+        ...booking,
+        customerName: 'Customer',
+        customerEmail: '',
+        customerPhone: '',
+        customerAddress: booking.isEmergency ? 'Emergency location shared on the map' : ''
+      };
+    });
     res.status(200).json({ success: true, count: bookings.length, data: bookings });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -13,15 +30,25 @@ exports.getAllBookings = (req, res) => {
 
 exports.createBooking = async (req, res) => {
   try {
-    const { customerName, customerEmail, customerPhone, customerAddress, serviceId, serviceName, category, date, timeSlot, isEmergency, totalAmount, notes, latitude, longitude, radiusKm } = req.body;
+    const { customerAddress, serviceId, serviceName, category, date, timeSlot, isEmergency, totalAmount, notes, latitude, longitude, radiusKm } = req.body;
+    const customer = db.getCustomerById(req.user.userId);
+    if (!customer) {
+      return res.status(403).json({ success: false, error: 'Customer account is not available for booking.' });
+    }
 
-    if (!customerName || !customerPhone || !customerAddress || !serviceName) {
-      return res.status(400).json({ success: false, error: 'Customer contact, address, and service details are required.' });
+    if (!customerAddress || !serviceName || !category) {
+      return res.status(400).json({ success: false, error: 'Customer address, category, and service details are required.' });
     }
 
     // Auto match available online provider if not supplied
-    const hasCoordinates = Number.isFinite(Number(latitude)) && Number.isFinite(Number(longitude));
+    const hasCoordinates = latitude !== null && latitude !== undefined &&
+      longitude !== null && longitude !== undefined &&
+      Number.isFinite(Number(latitude)) && Number(latitude) >= -90 && Number(latitude) <= 90 &&
+      Number.isFinite(Number(longitude)) && Number(longitude) >= -180 && Number(longitude) <= 180;
     const emergencyRequest = isEmergency === true;
+    if (emergencyRequest && !hasCoordinates) {
+      return res.status(400).json({ success: false, error: 'A detected location is required for an emergency request.' });
+    }
     const matches = hasCoordinates
       ? findNearbyProviders(db.getProviders(), {
         latitude: Number(latitude),
@@ -59,9 +86,10 @@ exports.createBooking = async (req, res) => {
     const matchedPro = emergencyRequest ? null : matches[0];
 
     const booking = db.createBooking({
-      customerName,
-      customerEmail: customerEmail || '',
-      customerPhone,
+      customerId: customer.id,
+      customerName: customer.name,
+      customerEmail: customer.email || '',
+      customerPhone: customer.phone || '',
       customerAddress,
       serviceId,
       serviceName,
@@ -87,9 +115,9 @@ exports.createBooking = async (req, res) => {
     });
 
     let emailNotification = { status: 'not_requested' };
-    if (customerEmail) {
+    if (customer.email) {
       try {
-        await emailService.sendBookingConfirmation(customerEmail, booking);
+        await emailService.sendBookingConfirmation(customer.email, booking);
         emailNotification = { status: 'sent' };
       } catch (error) {
         console.error('Booking confirmation email failed:', error.message);
@@ -106,6 +134,18 @@ exports.updateStatus = (req, res) => {
   try {
     const { id } = req.params;
     const { status } = req.body;
+    const booking = db.getBookingById(id);
+    const allowedNextStatuses = {
+      assigned: ['accepted'],
+      accepted: ['in_progress'],
+      in_progress: ['completed']
+    };
+    if (!booking || booking.providerId !== req.user.userId) {
+      return res.status(404).json({ success: false, error: 'Assigned booking not found.' });
+    }
+    if (!(allowedNextStatuses[booking.status] || []).includes(status)) {
+      return res.status(409).json({ success: false, error: 'This booking status transition is not available.' });
+    }
     const updated = db.updateBookingStatus(id, status);
     if (!updated) {
       return res.status(404).json({ success: false, error: 'Booking not found.' });
@@ -119,10 +159,9 @@ exports.updateStatus = (req, res) => {
 exports.assignProvider = (req, res) => {
   try {
     const { id } = req.params;
-    const { providerId } = req.body;
-    const updated = db.assignProvider(id, providerId);
+    const updated = db.assignProvider(id, req.user.userId);
     if (!updated) {
-      return res.status(404).json({ success: false, error: 'Booking or Provider not found.' });
+      return res.status(409).json({ success: false, error: 'This request is no longer available to you.' });
     }
     res.status(200).json({ success: true, data: updated });
   } catch (err) {
@@ -130,9 +169,35 @@ exports.assignProvider = (req, res) => {
   }
 };
 
+exports.declineBooking = (req, res) => {
+  const updated = db.declineBooking(req.params.id, req.user.userId);
+  if (!updated) {
+    return res.status(409).json({ success: false, error: 'This request is no longer available to you.' });
+  }
+  return res.status(200).json({ success: true, data: updated });
+};
+
+exports.cancelBooking = (req, res) => {
+  const reason = String((req.body || {}).reason || '').trim();
+  if (!reason) {
+    return res.status(400).json({ success: false, error: 'A cancellation reason is required.' });
+  }
+  const updated = db.cancelBooking(req.params.id, req.user.userId, {
+    reason,
+    comments: String((req.body || {}).comments || '').trim()
+  });
+  if (!updated) {
+    return res.status(409).json({ success: false, error: 'This booking cannot be cancelled.' });
+  }
+  return res.status(200).json({ success: true, data: updated });
+};
+
 exports.submitReview = (req, res) => {
   try {
-    const review = db.addReview(req.params.id, req.body || {});
+    const review = db.addReview(req.params.id, {
+      ...(req.body || {}),
+      customerId: req.user.userId
+    });
     if (!review) {
       return res.status(400).json({ success: false, error: 'Booking must be completed and unrated, with a 1–5 star rating.' });
     }

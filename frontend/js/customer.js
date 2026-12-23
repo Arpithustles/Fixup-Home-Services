@@ -41,6 +41,7 @@
     renderMetrics();
     renderActiveBookings();
     renderBookingHistory();
+    window.FixupApi?.startBookingSync();
 
     // Listen for state changes across tabs
     window.addEventListener('fixup-store-updated', () => {

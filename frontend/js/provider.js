@@ -15,6 +15,14 @@
 
   const prefix = getPrefix();
   let activeChartFilter = 'weekly';
+  const escapeHtml = value => String(value == null ? '' : value)
+    .replace(/[&<>"']/g, character => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    })[character]);
 
   window.initProviderDashboard = function () {
     const session = window.FixupStore.getSession();
@@ -34,18 +42,7 @@
       avatarInitials.textContent = pro.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
     }
 
-    const hasProviderHistory = Number(pro.completedJobs) > 0 ||
-      Number(pro.reviewsCount) > 0 ||
-      Number(pro.earnings?.total) > 0;
-    document.getElementById('providerDashboardIntro').textContent = hasProviderHistory
-      ? 'Manage your service requests, earnings, and customer feedback.'
-      : 'Manage service requests and build your customer rating.';
-    document.getElementById('providerNewAccountNote').style.display = hasProviderHistory ? 'none' : 'block';
-    document.querySelectorAll('[data-provider-history]').forEach(card => {
-      card.style.display = hasProviderHistory ? '' : 'none';
-    });
-    document.getElementById('providerEarningsAnalytics').style.display = hasProviderHistory ? '' : 'none';
-    document.getElementById('btnRequestPayout').style.display = hasProviderHistory ? '' : 'none';
+    const hasProviderHistory = updateProviderHistoryVisibility(pro);
 
     render9Kpis(pro);
     setupDutyToggle(pro);
@@ -54,6 +51,7 @@
     renderAssignedJobs(pro);
     renderLoyalCustomers(pro);
     renderReviewsSummary(pro);
+    window.FixupApi?.startBookingSync();
 
     // Chart filter buttons
     document.querySelectorAll('.chart-filter-btn').forEach(btn => {
@@ -67,27 +65,48 @@
 
     // Payout button
     document.getElementById('btnRequestPayout')?.addEventListener('click', () => {
-      if (!pro.payoutDetails?.upiId) {
+      const currentPro = window.FixupStore.getProviderById(session.userId) || pro;
+      if (!currentPro.payoutDetails?.upiId) {
         window.FixupToast.show('Payout UPI is missing', 'Add a UPI ID to your provider profile before requesting a payout.', 'warning');
         return;
       }
-      if (!pro.earnings.today || pro.earnings.today <= 0) {
+      const todayEarnings = Number(currentPro.earnings?.today) || 0;
+      if (todayEarnings <= 0) {
         window.FixupToast.show('No payout balance', 'Provider earnings are added after a customer pays for a completed service.', 'warning');
         return;
       }
-      const amt = pro.earnings.today;
-      pro.earnings.today = 0;
+      currentPro.earnings.today = 0;
       window.FixupStore.save();
-      render9Kpis(pro);
-      window.FixupToast.show('Demo payout recorded', `₹${amt} recorded for ${pro.payoutDetails.upiId}. No real money was transferred.`, 'success', 6000);
+      render9Kpis(currentPro);
+      window.FixupToast.show('Demo payout recorded', `₹${todayEarnings} recorded for ${currentPro.payoutDetails.upiId}. No real money was transferred.`, 'success', 6000);
     });
 
     window.addEventListener('fixup-store-updated', () => {
       const updatedPro = window.FixupStore.getProviderById(session.userId) || pro;
+      const hasUpdatedHistory = updateProviderHistoryVisibility(updatedPro);
       render9Kpis(updatedPro);
       renderAssignedJobs(updatedPro);
+      renderLoyalCustomers(updatedPro);
+      renderReviewsSummary(updatedPro);
+      if (hasUpdatedHistory) renderEarningsChart();
     });
   };
+
+  function updateProviderHistoryVisibility(pro) {
+    const hasHistory = Number(pro.completedJobs) > 0 ||
+      Number(pro.reviewsCount) > 0 ||
+      Number(pro.earnings?.total) > 0;
+    document.getElementById('providerDashboardIntro').textContent = hasHistory
+      ? 'Manage your service requests, earnings, and customer feedback.'
+      : 'Manage service requests and build your customer rating.';
+    document.getElementById('providerNewAccountNote').style.display = hasHistory ? 'none' : 'block';
+    document.querySelectorAll('[data-provider-history]').forEach(card => {
+      card.style.display = hasHistory ? '' : 'none';
+    });
+    document.getElementById('providerEarningsAnalytics').style.display = hasHistory ? '' : 'none';
+    document.getElementById('btnRequestPayout').style.display = hasHistory ? '' : 'none';
+    return hasHistory;
+  }
 
   // 9 Overview Statistic Cards
   function render9Kpis(pro) {
@@ -120,17 +139,29 @@
       toggle.checked = pro.status === 'online';
       updateDutyUI(toggle.checked);
 
-      toggle.addEventListener('change', () => {
+      toggle.addEventListener('change', async () => {
         const isOnline = toggle.checked;
-        pro.status = isOnline ? 'online' : 'offline';
-        window.FixupStore.updateProviderStatus(pro.id, pro.status);
-        updateDutyUI(isOnline);
-
-        window.FixupToast.show(
-          isOnline ? 'Duty Online' : 'Duty Offline',
-          isOnline ? 'You are now visible to dispatch radar for incoming requests.' : 'Incoming leads paused. Take a rest!',
-          isOnline ? 'success' : 'info'
-        );
+        toggle.disabled = true;
+        try {
+          const status = isOnline ? 'online' : 'offline';
+          if (window.FixupApi?.isAuthenticated()) {
+            await window.FixupApi.updateDutyStatus(pro.id, status);
+          }
+          pro.status = status;
+          window.FixupStore.updateProviderStatus(pro.id, status);
+          updateDutyUI(isOnline);
+          window.FixupToast.show(
+            isOnline ? 'Duty Online' : 'Duty Offline',
+            isOnline ? 'You are now visible to dispatch radar for incoming requests.' : 'Incoming leads paused. Take a rest!',
+            isOnline ? 'success' : 'info'
+          );
+        } catch (error) {
+          toggle.checked = !isOnline;
+          updateDutyUI(!isOnline);
+          window.FixupToast.show('Availability not updated', error.message, 'danger');
+        } finally {
+          toggle.disabled = false;
+        }
       });
     }
 
@@ -335,12 +366,25 @@
 
     // Attach step actions
     container.querySelectorAll('.btn-pro-step').forEach(btn => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const id = btn.dataset.id;
         const newStatus = btn.dataset.status;
         const stepNum = Number(btn.dataset.step);
-
-        const updatedBooking = window.FixupStore.updateBookingStatus(id, newStatus, stepNum);
+        btn.disabled = true;
+        let updatedBooking;
+        try {
+          if (window.FixupApi?.isAuthenticated()) {
+            const remoteBooking = await window.FixupApi.updateBookingStatus(id, newStatus);
+            window.FixupStore.mergeRemoteBookings([remoteBooking]);
+            updatedBooking = window.FixupStore.getBookingById(id);
+          } else {
+            updatedBooking = window.FixupStore.updateBookingStatus(id, newStatus, stepNum);
+          }
+        } catch (error) {
+          window.FixupToast.show('Job status not updated', error.message, 'danger');
+          renderAssignedJobs(pro);
+          return;
+        }
         if (!updatedBooking) {
           window.FixupToast.show('Job status not updated', 'Refresh the page and check the job status before trying again.', 'danger');
           renderAssignedJobs(pro);
@@ -400,15 +444,16 @@
     }
 
     const reviews = window.FixupStore.data.reviews || [];
-    section.style.display = reviews.length ? '' : 'none';
-    listContainer.innerHTML = reviews.map(r => `
+    const providerReviews = reviews.filter(review => review.providerId === pro.id);
+    section.style.display = providerReviews.length ? '' : 'none';
+    listContainer.innerHTML = providerReviews.map(r => `
       <div style="background: var(--bg-surface-secondary); padding: 16px 20px; border-radius: var(--radius-md); margin-bottom: 12px; border: 1px solid var(--border-color);">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-          <strong style="font-size: 0.95rem;">${r.authorName} (${r.location})</strong>
-          <span style="color: var(--accent); font-size: 0.85rem;"><i class="fa-solid fa-star"></i> ${r.rating}.0</span>
+          <strong style="font-size: 0.95rem;">${escapeHtml(r.authorName)} (${escapeHtml(r.location)})</strong>
+          <span style="color: var(--accent); font-size: 0.85rem;"><i class="fa-solid fa-star"></i> ${escapeHtml(r.rating)}.0</span>
         </div>
         <p style="font-size: 0.88rem; color: var(--text-secondary); margin: 0; font-style: italic;">
-          "${r.content}"
+          ${r.content ? `"${escapeHtml(r.content)}"` : 'Rating only; no written feedback.'}
         </p>
       </div>
     `).join('');

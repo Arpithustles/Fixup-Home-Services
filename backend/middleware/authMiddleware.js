@@ -3,34 +3,58 @@
  * Enforces 72-hour session expiration and strict role exclusivity.
  */
 
-const MAX_SESSION_AGE_MS = 72 * 60 * 60 * 1000; // 72 Hours
+const crypto = require('crypto');
+
+const MAX_SESSION_AGE_MS = 72 * 60 * 60 * 1000;
+const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+
+function createSessionToken(user) {
+  const issuedAt = Date.now();
+  const payload = Buffer.from(JSON.stringify({
+    userId: user.userId,
+    username: user.username,
+    role: user.role,
+    issuedAt,
+    expiresAt: issuedAt + MAX_SESSION_AGE_MS
+  })).toString('base64url');
+  const signature = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  return `${payload}.${signature}`;
+}
+
+function verifySessionToken(token) {
+  const [payload, signature, extra] = String(token || '').split('.');
+  if (!payload || !signature || extra) return null;
+  const expected = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  const providedBuffer = Buffer.from(signature);
+  const expectedBuffer = Buffer.from(expected);
+  if (providedBuffer.length !== expectedBuffer.length ||
+      !crypto.timingSafeEqual(providedBuffer, expectedBuffer)) return null;
+
+  const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+  if (!decoded.userId || !['CUSTOMER', 'SERVICE_PROVIDER'].includes(decoded.role) ||
+      !Number.isFinite(decoded.expiresAt) || Date.now() >= decoded.expiresAt) return null;
+  return decoded;
+}
 
 module.exports = {
-  // Verify Authenticated User
+  createSessionToken,
   authenticate: (req, res, next) => {
     const authHeader = req.headers.authorization;
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({ success: false, error: 'Authentication required. No bearer token provided.' });
+      return res.status(401).json({ success: false, error: 'Authentication required.' });
     }
 
     try {
       const token = authHeader.split(' ')[1];
-      // Basic token decode or verification
-      const decoded = JSON.parse(Buffer.from(token, 'base64').toString('utf-8'));
-      
-      // 72-hour expiration check
-      if (Date.now() - decoded.loginTime > MAX_SESSION_AGE_MS) {
-        return res.status(401).json({ success: false, error: 'Session expired after 72 hours. Please re-authenticate.' });
-      }
-
+      const decoded = verifySessionToken(token);
+      if (!decoded) return res.status(401).json({ success: false, error: 'Invalid or expired session. Please sign in again.' });
       req.user = decoded;
-      next();
+      return next();
     } catch (err) {
-      return res.status(401).json({ success: false, error: 'Invalid or corrupted session token.' });
+      return res.status(401).json({ success: false, error: 'Invalid session token.' });
     }
   },
 
-  // Require specific role: 'CUSTOMER' or 'SERVICE_PROVIDER'
   requireRole: (role) => {
     return (req, res, next) => {
       if (!req.user || req.user.role !== role) {
@@ -43,12 +67,11 @@ module.exports = {
     };
   },
 
-  // Require Admin
   requireAdmin: (req, res, next) => {
     const adminHeader = req.headers['x-admin-key'];
-    const validKey = process.env.ADMIN_KEY || 'admin-secret-key-123';
+    const validKey = process.env.ADMIN_KEY;
 
-    if (adminHeader !== validKey) {
+    if (!validKey || adminHeader !== validKey) {
       return res.status(403).json({ success: false, error: 'Administrative privilege required.' });
     }
     next();

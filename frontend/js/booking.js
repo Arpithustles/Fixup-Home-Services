@@ -131,7 +131,7 @@
       );
     });
 
-    form?.addEventListener('submit', event => {
+    form?.addEventListener('submit', async event => {
       event.preventDefault();
 
       const session = window.FixupStore.getSession();
@@ -169,7 +169,8 @@
       const eligibleProviders = emergencyProviders.filter(provider =>
         provider.serviceCategory.toLowerCase() === category.toLowerCase()
       );
-      if (!eligibleProviders.length) {
+      const crossDeviceSync = window.FixupApi?.isAuthenticated();
+      if (!crossDeviceSync && !eligibleProviders.length) {
         window.FixupToast.show(
           'No emergency-ready professional nearby',
           `There are no online, verified ${category} professionals who accept priority requests within 10 km.`,
@@ -184,7 +185,7 @@
         isEmergency: true
       });
       const now = new Date();
-      const booking = window.FixupStore.createBooking({
+      const bookingPayload = {
         customerId: session.userId,
         customerName: session.name,
         customerEmail: session.email,
@@ -208,9 +209,29 @@
         longitude: searchPoint.longitude,
         radiusKm: 10,
         emergencyAlertProviderIds: emergencyProviders.map(provider => provider.id)
-      });
-
+      };
       confirmButton.disabled = true;
+      confirmButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Sending request...';
+      let booking;
+      try {
+        if (crossDeviceSync) {
+          booking = await window.FixupApi.createBooking(bookingPayload);
+          window.FixupStore.mergeRemoteBookings([booking]);
+        } else {
+          booking = window.FixupStore.createBooking(bookingPayload);
+        }
+      } catch (error) {
+        confirmButton.disabled = false;
+        confirmButton.innerHTML = '<i class="fa-solid fa-bolt"></i> Confirm priority request';
+        window.FixupToast.show(
+          error.status === 409 ? 'No emergency provider available' : 'Request not booked',
+          error.message || 'The booking could not be saved. Please try again.',
+          'danger',
+          7000
+        );
+        return;
+      }
+
       confirmButton.innerHTML = '<i class="fa-solid fa-check"></i> Booked!';
       window.FixupToast.show(
         'Booked!',
@@ -440,7 +461,7 @@
     initializeProviderMap();
 
     // Form Submit
-    bookingForm?.addEventListener('submit', (e) => {
+    bookingForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
 
       const session = window.FixupStore.getSession();
@@ -467,7 +488,7 @@
       });
 
       const nearbyProviders = renderNearbyProviders();
-      const booking = window.FixupStore.createBooking({
+      const bookingPayload = {
         customerId: session.userId,
         customerName: session.name,
         customerEmail: session.email,
@@ -491,7 +512,19 @@
         longitude: searchPoint.longitude,
         radiusKm: selectedRadius(),
         nearbyProviderCount: nearbyProviders.length
-      });
+      };
+      let booking;
+      try {
+        if (window.FixupApi?.isAuthenticated()) {
+          booking = await window.FixupApi.createBooking(bookingPayload);
+          window.FixupStore.mergeRemoteBookings([booking]);
+        } else {
+          booking = window.FixupStore.createBooking(bookingPayload);
+        }
+      } catch (error) {
+        window.FixupToast.show('Booking not placed', error.message || 'The booking could not be saved. Please try again.', 'danger');
+        return;
+      }
       const providerContact = booking.providerPhone && booking.providerEmail
         ? ` Contact ${booking.providerPhone} · ${booking.providerEmail}.`
         : ' We’ll share the professional’s contact details as soon as one is assigned.';

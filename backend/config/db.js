@@ -4,44 +4,99 @@
 
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
+const passwordService = require('../services/passwordService');
 
-const DATA_FILE = path.join(__dirname, '..', 'data', 'store.json');
+const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, '..', 'data');
+const DATA_FILE = path.join(DATA_DIR, 'store.json');
 const INITIAL_DATA_FILE = path.join(__dirname, '..', 'data', 'initialData.json');
 
 class Database {
   constructor() {
-    this.data = { services: [], providers: [], bookings: [], paymentIntents: [], logs: [] };
+    this.data = { services: [], providers: [], customers: [], bookings: [], paymentIntents: [], logs: [] };
     this.init();
   }
 
   init() {
     try {
+      let updated = false;
       if (fs.existsSync(DATA_FILE)) {
         const raw = fs.readFileSync(DATA_FILE, 'utf-8');
         this.data = JSON.parse(raw);
       } else if (fs.existsSync(INITIAL_DATA_FILE)) {
         const initial = fs.readFileSync(INITIAL_DATA_FILE, 'utf-8');
         this.data = JSON.parse(initial);
-        this.save();
+        updated = true;
       }
 
       const defaults = fs.existsSync(INITIAL_DATA_FILE)
         ? JSON.parse(fs.readFileSync(INITIAL_DATA_FILE, 'utf-8'))
-        : { providers: [], bookings: [], services: [] };
+        : { providers: [], customers: [], bookings: [], services: [] };
       this.data.providers = this.data.providers || [];
-      let updated = false;
+      this.data.customers = this.data.customers || [];
+      this.data.bookings = this.data.bookings || [];
       (defaults.providers || []).forEach(seed => {
-        const existing = this.data.providers.find(provider => provider.id === seed.id);
+        const existingByEmail = seed.email && this.data.providers.find(provider =>
+          String(provider.email || '').toLowerCase() === String(seed.email).toLowerCase()
+        );
+        const existing = existingByEmail || this.data.providers.find(provider => provider.id === seed.id);
         if (!existing) {
           this.data.providers.push(seed);
           updated = true;
         } else {
-          ['email', 'latitude', 'longitude'].forEach(key => {
+          if (existing.id !== seed.id) {
+            const previousId = existing.id;
+            existing.id = seed.id;
+            this.data.bookings.forEach(booking => {
+              if (booking.providerId === previousId) booking.providerId = seed.id;
+              ['providerCandidateIds', 'emergencyAlertProviderIds', 'declinedProviderIds'].forEach(key => {
+                if (Array.isArray(booking[key])) {
+                  booking[key] = booking[key].map(id => id === previousId ? seed.id : id);
+                }
+              });
+            });
+            (this.data.reviews || []).forEach(review => {
+              if (review.providerId === previousId) review.providerId = seed.id;
+            });
+            updated = true;
+          }
+          ['username', 'passwordHash', 'email', 'latitude', 'longitude', 'emergencyProvider',
+            'reviewsCount', 'earningsToday', 'earnings'].forEach(key => {
             if (existing[key] === undefined && seed[key] !== undefined) {
               existing[key] = seed[key];
               updated = true;
             }
           });
+        }
+      });
+      (defaults.customers || []).forEach(seed => {
+        const existing = this.data.customers.find(customer =>
+          customer.id === seed.id ||
+          String(customer.email || '').toLowerCase() === String(seed.email || '').toLowerCase()
+        );
+        if (!existing) {
+          this.data.customers.push(seed);
+          updated = true;
+          return;
+        }
+        ['username', 'passwordHash', 'email', 'phone', 'name'].forEach(key => {
+          if (existing[key] === undefined && seed[key] !== undefined) {
+            existing[key] = seed[key];
+            updated = true;
+          }
+        });
+      });
+      this.data.reviews = this.data.reviews || [];
+      (defaults.reviews || []).forEach(seed => {
+        const existing = this.data.reviews.find(review => review.id === seed.id);
+        if (!existing) {
+          this.data.reviews.push(seed);
+          updated = true;
+          return;
+        }
+        if (existing.providerId === undefined && seed.providerId) {
+          existing.providerId = seed.providerId;
+          updated = true;
         }
       });
       this.data.bookings = this.data.bookings || [];
@@ -61,6 +116,16 @@ class Database {
         }
       });
       this.data.bookings.forEach(booking => {
+        if (!booking.customerId) {
+          const customer = this.data.customers.find(item =>
+            (booking.customerEmail && String(item.email || '').toLowerCase() === String(booking.customerEmail).toLowerCase()) ||
+            (item.name === booking.customerName && (!item.phone || item.phone === booking.customerPhone))
+          );
+          if (customer) {
+            booking.customerId = customer.id;
+            updated = true;
+          }
+        }
         const provider = this.data.providers.find(item => item.id === booking.providerId);
         if (!provider) return;
         ['phone', 'email', 'latitude', 'longitude'].forEach(key => {
@@ -71,18 +136,22 @@ class Database {
           }
         });
       });
+      [...this.data.providers, ...this.data.customers].forEach(account => {
+        if (account.passwordHash && !passwordService.isPasswordHash(account.passwordHash)) {
+          account.passwordHash = passwordService.hashPassword(account.passwordHash);
+          updated = true;
+        }
+      });
       if (updated) this.save();
     } catch (err) {
-      console.error('Error initializing database, using defaults:', err.message);
+      console.error('Database initialization failed:', err.message);
+      throw err;
     }
   }
 
   save() {
-    try {
-      fs.writeFileSync(DATA_FILE, JSON.stringify(this.data, null, 2), 'utf-8');
-    } catch (err) {
-      console.error('Error saving data to disk:', err.message);
-    }
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(DATA_FILE, JSON.stringify(this.data, null, 2), 'utf-8');
   }
 
   // Services
@@ -112,12 +181,24 @@ class Database {
     return this.data.providers || [];
   }
 
+  getCustomers() {
+    return this.data.customers || [];
+  }
+
+  getCustomerById(id) {
+    return this.getCustomers().find(customer => customer.id === id);
+  }
+
   getProviderById(id) {
     return this.data.providers.find(p => p.id === id);
   }
 
   addProvider(pro) {
-    pro.id = 'pro-' + Math.floor(100 + Math.random() * 900);
+    let id;
+    do {
+      id = `pro-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+    } while (this.getProviderById(id));
+    pro.id = id;
     pro.status = pro.status || 'online';
     pro.kycStatus = 'pending';
     pro.completedJobs = 0;
@@ -135,6 +216,18 @@ class Database {
     return pro;
   }
 
+  addCustomer(customer) {
+    this.data.customers = this.data.customers || [];
+    let id;
+    do {
+      id = `cust-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+    } while (this.getCustomerById(id));
+    const created = { ...customer, id };
+    this.data.customers.unshift(created);
+    this.save();
+    return created;
+  }
+
   updateProviderKyc(id, kycStatus) {
     const pro = this.getProviderById(id);
     if (pro) {
@@ -146,6 +239,7 @@ class Database {
   }
 
   updateProviderStatus(id, status) {
+    if (!['online', 'offline'].includes(status)) return null;
     const pro = this.getProviderById(id);
     if (pro) {
       pro.status = status;
@@ -175,11 +269,15 @@ class Database {
   }
 
   createBooking(payload) {
-    const newId = 'FX-' + Math.floor(1000 + Math.random() * 9000);
+    let newId;
+    do {
+      newId = `FX-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+    } while (this.getBookingById(newId));
     const booking = {
       id: newId,
       createdAt: new Date().toISOString(),
       status: payload.providerId ? 'assigned' : 'pending',
+      statusStep: payload.providerId ? 2 : 1,
       ...payload,
       paymentStatus: 'unpaid',
       paymentMethod: '',
@@ -195,6 +293,7 @@ class Database {
     if (b) {
       const wasCompleted = b.status === 'completed';
       b.status = newStatus;
+      b.statusStep = { pending: 1, assigned: 2, accepted: 3, in_progress: 4, completed: 5 }[newStatus] || b.statusStep;
       if (newStatus === 'completed' && !wasCompleted && b.providerId) {
         const pro = this.getProviderById(b.providerId);
         if (pro) pro.completedJobs = (pro.completedJobs || 0) + 1;
@@ -226,7 +325,12 @@ class Database {
 
     const provider = this.getProviderById(booking.providerId);
     if (provider) {
-      provider.earningsToday = (Number(provider.earningsToday) || 0) + Math.round(Number(booking.totalAmount) * 0.85);
+      const providerShare = Math.round(Number(booking.totalAmount) * 0.85);
+      provider.earningsToday = (Number(provider.earningsToday) || 0) + providerShare;
+      provider.earnings = provider.earnings || {};
+      ['total', 'last7Days', 'last30Days', 'last6Months', 'today'].forEach(period => {
+        provider.earnings[period] = (Number(provider.earnings[period]) || 0) + providerShare;
+      });
     }
 
     this.save();
@@ -256,27 +360,65 @@ class Database {
   assignProvider(bookingId, providerId) {
     const b = this.getBookingById(bookingId);
     const pro = this.getProviderById(providerId);
-    if (b && pro && b.isEmergency &&
+    if (!b || !pro) return null;
+    if (b.isEmergency && b.status !== 'pending') return null;
+    if ((Array.isArray(b.declinedProviderIds) && b.declinedProviderIds.includes(pro.id)) ||
+        String(pro.serviceCategory || '').toLowerCase() !== String(b.category || '').toLowerCase() ||
+        pro.status !== 'online' ||
+        pro.kycStatus !== 'verified') return null;
+    if (b.isEmergency &&
         (pro.emergencyProvider !== true ||
          !Array.isArray(b.providerCandidateIds) ||
-         !b.providerCandidateIds.includes(pro.id) ||
-         pro.serviceCategory.toLowerCase() !== String(b.category || '').toLowerCase() ||
-         pro.status !== 'online' ||
-         pro.kycStatus !== 'verified')) {
+         !b.providerCandidateIds.includes(pro.id))) {
       return null;
     }
-    if (b && pro) {
-      b.providerId = pro.id;
-      b.providerName = pro.name;
-      b.providerPhone = pro.phone || '';
-      b.providerEmail = pro.email || '';
-      b.providerLatitude = pro.latitude ?? null;
-      b.providerLongitude = pro.longitude ?? null;
-      b.status = 'assigned';
+    b.providerId = pro.id;
+    b.providerName = pro.name;
+    b.providerPhone = pro.phone || '';
+    b.providerEmail = pro.email || '';
+    b.providerLatitude = pro.latitude ?? null;
+    b.providerLongitude = pro.longitude ?? null;
+    b.status = 'assigned';
+    b.statusStep = 2;
+    this.save();
+    return b;
+  }
+
+  declineBooking(bookingId, providerId) {
+    const booking = this.getBookingById(bookingId);
+    const provider = this.getProviderById(providerId);
+    if (!booking || !provider || booking.status !== 'pending' ||
+        !Array.isArray(booking.providerCandidateIds) ||
+        !booking.providerCandidateIds.includes(provider.id)) return null;
+
+    booking.declinedProviderIds = Array.isArray(booking.declinedProviderIds)
+      ? booking.declinedProviderIds
+      : [];
+    if (!booking.declinedProviderIds.includes(provider.id)) {
+      booking.declinedProviderIds.push(provider.id);
       this.save();
-      return b;
     }
-    return null;
+    return booking;
+  }
+
+  cancelBooking(bookingId, customerId, details) {
+    const booking = this.getBookingById(bookingId);
+    if (!booking || booking.customerId !== customerId ||
+        !['pending', 'assigned', 'accepted'].includes(booking.status)) return null;
+    booking.status = 'cancelled';
+    booking.statusStep = 0;
+    booking.cancellationDetails = {
+      reason: details.reason,
+      comments: details.comments || '',
+      cancelledBy: 'CUSTOMER',
+      timestamp: new Date().toISOString(),
+      tier: 'No payment collected',
+      percentage: 0,
+      feeCharged: 0,
+      refundAmount: 0
+    };
+    this.save();
+    return booking;
   }
 
   addReview(bookingId, payload) {

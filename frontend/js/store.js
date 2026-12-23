@@ -195,6 +195,7 @@
       avatar: 'https://images.unsplash.com/photo-1540569014015-19a7be504e3a?auto=format&fit=crop&w=300&q=80',
       serviceCategory: 'Electrical',
       secondaryCategory: 'Appliance Repair',
+      emergencyProvider: true,
       experienceYears: 8,
       rating: 4.94,
       reviewsCount: 240,
@@ -236,6 +237,7 @@
       longitude: 77.326,
       avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=300&q=80',
       serviceCategory: 'Plumbing',
+      emergencyProvider: true,
       experienceYears: 6,
       rating: 4.88,
       reviewsCount: 185,
@@ -271,6 +273,7 @@
       longitude: 77.355,
       avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=300&q=80',
       serviceCategory: 'Cleaning',
+      emergencyProvider: true,
       experienceYears: 7,
       rating: 4.96,
       reviewsCount: 310,
@@ -332,6 +335,7 @@
       longitude: 77.385,
       avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=300&q=80',
       serviceCategory: 'AC Repair',
+      emergencyProvider: true,
       experienceYears: 9,
       rating: 4.89,
       reviewsCount: 176,
@@ -358,6 +362,7 @@
       longitude: 77.373,
       avatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=300&q=80',
       serviceCategory: 'Painting',
+      emergencyProvider: true,
       experienceYears: 7,
       rating: 4.93,
       reviewsCount: 98,
@@ -384,6 +389,7 @@
       longitude: 77.402,
       avatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=300&q=80',
       serviceCategory: 'Other Services',
+      emergencyProvider: true,
       experienceYears: 5,
       rating: 4.86,
       reviewsCount: 74,
@@ -410,6 +416,7 @@
       longitude: 77.398,
       avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=300&q=80',
       serviceCategory: 'Plumbing',
+      emergencyProvider: true,
       experienceYears: 6,
       rating: 4.91,
       reviewsCount: 112,
@@ -423,6 +430,33 @@
       nextKycDate: new Date(now + 9 * dayMs).toISOString(),
       earnings: { total: 74600, last7Days: 3900, last30Days: 16200, last6Months: 69100, today: 850 },
       payoutDetails: { upiId: 'nikhil.sharma@okaxis' },
+      loyalCustomers: []
+    },
+    {
+      id: 'pro-110',
+      username: 'demo_carpenter',
+      passwordHash: 'carpenter123',
+      name: 'Karan Mehta',
+      email: 'karan.mehta@fixup.in',
+      phone: '+91 98760 56789',
+      latitude: 28.5525,
+      longitude: 77.3915,
+      avatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=300&q=80',
+      serviceCategory: 'Carpentry',
+      emergencyProvider: true,
+      experienceYears: 7,
+      rating: 4.85,
+      reviewsCount: 24,
+      completedJobs: 68,
+      pendingJobs: 0,
+      assignedJobs: 0,
+      feedbackPoints: 430,
+      status: 'online',
+      kycStatus: 'verified',
+      lastKycDate: new Date(now - 4 * dayMs).toISOString(),
+      nextKycDate: new Date(now + 11 * dayMs).toISOString(),
+      earnings: { total: 36200, last7Days: 1850, last30Days: 7100, last6Months: 33900, today: 450 },
+      payoutDetails: { upiId: 'karan.mehta@okaxis' },
       loyalCustomers: []
     }
   ];
@@ -620,6 +654,7 @@
       location: 'Noida Sector 100',
       rating: 5,
       serviceName: 'Deep Home Cleaning',
+      providerId: 'pro-103',
       date: '3 days ago',
       content: 'Fixup has been a lifesaver. The cleaning team came with mechanized single-disc scrubbers and left our kitchen and bathrooms spotless.'
     },
@@ -629,6 +664,7 @@
       location: 'Ghaziabad',
       rating: 5,
       serviceName: 'Plumbing Repair',
+      providerId: 'pro-102',
       date: '1 week ago',
       content: 'Transparent pricing upfront with no haggling. Vikram fixed a blocked sewer line in 45 minutes using specialized snake cameras.'
     },
@@ -638,6 +674,7 @@
       location: 'Defence Colony, New Delhi',
       rating: 5,
       serviceName: 'Electrical MCB Diagnostic',
+      providerId: 'pro-101',
       date: '2 weeks ago',
       content: 'The 60-minute emergency request works! Had a midnight fuse blowout and Rajesh reached in 30 minutes. Extremely polite and verified.'
     },
@@ -647,6 +684,7 @@
       location: 'Cyber City, Gurugram',
       rating: 5,
       serviceName: 'AC Inverter Repair',
+      providerId: 'pro-105',
       date: '1 week ago',
       content: 'The technician diagnosed the cooling issue quickly, explained the repair before starting, and left the workspace spotless.'
     },
@@ -656,8 +694,19 @@
       location: 'Indirapuram, Ghaziabad',
       rating: 5,
       serviceName: 'Carpentry & Door Lock Fitting',
+      providerId: 'pro-104',
       date: '2 weeks ago',
       content: 'Arrived on time, fitted the lock neatly, and walked me through the warranty. Easy booking and clear pricing.'
+    },
+    {
+      id: 'rev-6',
+      authorName: 'Demo Homeowner',
+      location: 'Sector 50, Noida',
+      rating: 5,
+      serviceName: 'Carpentry & Furniture Repair',
+      providerId: 'pro-110',
+      date: '1 week ago',
+      content: 'The cabinet hinges were repaired neatly, and the work area was left clean.'
     }
   ];
 
@@ -732,37 +781,50 @@
 
           this.data.providers = this.data.providers || [];
           this.data.bookings = this.data.bookings || [];
-          let providersUpdated = false;
+          let storeUpdated = false;
           SEED_PROVIDERS.forEach(seed => {
             const existing = this.data.providers.find(provider => provider.id === seed.id);
             if (!existing) {
               this.data.providers.push(seed);
-              providersUpdated = true;
-            } else {
-              ['email', 'latitude', 'longitude'].forEach(key => {
-                if (existing[key] === undefined && seed[key] !== undefined) {
-                  existing[key] = seed[key];
-                  providersUpdated = true;
-                }
-              });
-              SEED_BOOKINGS.forEach(seed => {
-                if (!this.data.bookings.some(booking => booking.id === seed.id)) {
-                  this.data.bookings.push(seed);
-                  providersUpdated = true;
-                }
-              });
-              this.data.bookings.forEach(booking => {
-                const provider = this.data.providers.find(item => item.id === booking.providerId);
-                if (!provider) return;
-                ['providerPhone', 'providerEmail', 'providerLatitude', 'providerLongitude'].forEach(key => {
-                  const providerKey = key.replace('provider', '').replace(/^./, letter => letter.toLowerCase());
-                  if (booking[key] === undefined && provider[providerKey] !== undefined) {
-                    booking[key] = provider[providerKey];
-                    providersUpdated = true;
-                  }
-                });
-              });
+              storeUpdated = true;
+              return;
             }
+            ['email', 'latitude', 'longitude', 'emergencyProvider'].forEach(key => {
+              if (existing[key] === undefined && seed[key] !== undefined) {
+                existing[key] = seed[key];
+                storeUpdated = true;
+              }
+            });
+          });
+          SEED_BOOKINGS.forEach(seed => {
+            if (!this.data.bookings.some(booking => booking.id === seed.id)) {
+              this.data.bookings.push(seed);
+              storeUpdated = true;
+            }
+          });
+          this.data.reviews = this.data.reviews || [];
+          SEED_REVIEWS.forEach(seed => {
+            const existing = this.data.reviews.find(review => review.id === seed.id);
+            if (!existing) {
+              this.data.reviews.push(seed);
+              storeUpdated = true;
+              return;
+            }
+            if (existing.providerId === undefined && seed.providerId) {
+              existing.providerId = seed.providerId;
+              storeUpdated = true;
+            }
+          });
+          this.data.bookings.forEach(booking => {
+            const provider = this.data.providers.find(item => item.id === booking.providerId);
+            if (!provider) return;
+            ['providerPhone', 'providerEmail', 'providerLatitude', 'providerLongitude'].forEach(key => {
+              const providerKey = key.replace('provider', '').replace(/^./, letter => letter.toLowerCase());
+              if (booking[key] === undefined && provider[providerKey] !== undefined) {
+                booking[key] = provider[providerKey];
+                storeUpdated = true;
+              }
+            });
           });
           this.data.bookings.forEach(booking => {
             if (booking.status !== 'completed' && ['paid', 'demo_paid'].includes(booking.paymentStatus)) {
@@ -770,10 +832,10 @@
               delete booking.paymentMethod;
               delete booking.paymentReference;
               delete booking.paidAt;
-              providersUpdated = true;
+              storeUpdated = true;
             }
           });
-          if (providersUpdated) this.save();
+          if (storeUpdated) this.save();
         } catch (e) {
           console.error('State parse error, re-initializing:', e);
           localStorage.removeItem(STORAGE_KEY);
@@ -829,6 +891,7 @@
 
     clearSession() {
       localStorage.removeItem(SESSION_KEY);
+      window.FixupApi?.clearToken();
       window.dispatchEvent(new CustomEvent('fixup-auth-changed', { detail: null }));
     }
 
@@ -953,6 +1016,87 @@
 
     getBookingsForProvider(providerId) {
       return (this.data.bookings || []).filter(b => b.providerId === providerId);
+    }
+
+    mergeRemoteBookings(bookings) {
+      let updated = false;
+      this.data.bookings = this.data.bookings || [];
+      (bookings || []).forEach(remoteBooking => {
+        const existing = this.getBookingById(remoteBooking.id);
+        if (!existing) {
+          this.data.bookings.unshift(remoteBooking);
+          updated = true;
+          return;
+        }
+        const changed = Object.keys(remoteBooking).some(key =>
+          JSON.stringify(existing[key]) !== JSON.stringify(remoteBooking[key])
+        );
+        if (changed) {
+          Object.assign(existing, remoteBooking);
+          updated = true;
+        }
+      });
+      if (updated) this.save();
+      return updated;
+    }
+
+    mergeRemoteProviders(providers) {
+      const syncedKeys = [
+        'name', 'email', 'phone', 'serviceCategory', 'rating', 'reviewsCount',
+        'completedJobs', 'status', 'kycStatus', 'emergencyProvider',
+        'location', 'latitude', 'longitude', 'earnings', 'earningsToday',
+        'pendingJobs', 'assignedJobs', 'feedbackPoints'
+      ];
+      let updated = false;
+      this.data.providers = this.data.providers || [];
+      (providers || []).forEach(remoteProvider => {
+        let provider = this.getProviderById(remoteProvider.id);
+        if (!provider) {
+          provider = { id: remoteProvider.id };
+          this.data.providers.push(provider);
+          updated = true;
+        }
+        syncedKeys.forEach(key => {
+          if (remoteProvider[key] !== undefined &&
+              JSON.stringify(provider[key]) !== JSON.stringify(remoteProvider[key])) {
+            provider[key] = remoteProvider[key];
+            updated = true;
+          }
+        });
+      });
+      if (updated) this.save();
+      return updated;
+    }
+
+    mergeRemoteReviews(reviews) {
+      this.data.reviews = this.data.reviews || [];
+      let updated = false;
+      (reviews || []).forEach(remoteReview => {
+        const existing = this.data.reviews.find(review => review.id === remoteReview.id);
+        if (!existing) {
+          this.data.reviews.unshift(remoteReview);
+          updated = true;
+          return;
+        }
+        const changed = Object.keys(remoteReview).some(key =>
+          JSON.stringify(existing[key]) !== JSON.stringify(remoteReview[key])
+        );
+        if (changed) {
+          Object.assign(existing, remoteReview);
+          updated = true;
+        }
+      });
+      if (updated) this.save();
+      return updated;
+    }
+
+    applyRemoteReview(review) {
+      const booking = this.getBookingById(review.bookingId);
+      if (!booking || booking.status !== 'completed' || booking.rating) return false;
+      booking.rating = Number(review.rating);
+      booking.reviewText = String(review.content || '');
+      if (!this.mergeRemoteReviews([review])) this.save();
+      return true;
     }
 
     createBooking(payload) {

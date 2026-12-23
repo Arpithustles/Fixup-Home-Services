@@ -17,7 +17,7 @@ Fixup is built as a complete commercial-grade web application featuring:
 7. **Customer Dashboard:** Booking status, provider contact details and map links, post-service payment, and customer ratings.
 8. **Dynamic Pricing System:** Transparent breakdown including daytime base rates, **night surcharges (8:00 PM – 6:00 AM)**, 60-minute emergency rush fees, and 5% GST/platform trust fees.
 9. **Dedicated Enterprise Admin Console:** Entirely separate portal (`frontend/admin/login.html`) with KPI telemetry, technician KYC approvals, and live dispatch control.
-10. **Backend REST API & Native Server:** Express API and standalone native Node.js HTTP server, including radius search, verification-email, review, and hosted sandbox-checkout endpoints.
+10. **Backend REST API:** Authenticated Express API for radius search, verification-email, emergency dispatch, reviews, and hosted sandbox-checkout endpoints.
 11. **Nearby Provider Discovery:** OpenStreetMap/Leaflet map, browser location or draggable map pin, and verified-provider search within 2 km, 5 km, or 10 km.
 12. **Post-Service Mock Razorpay Checkout:** Customers pay only after a provider marks the job complete. The hosted MockGateway sandbox is verified server-side and never charges a real payment method.
 
@@ -29,6 +29,8 @@ Fixup is built as a complete commercial-grade web application featuring:
 Fixup/
 │
 ├── index.html                           # Commercial Landing Page
+├── package.json                         # Railway start/build scripts
+├── railway.json                         # Node API deployment and health check
 ├── .env.example                         # Environment configuration template
 ├── README.md                            # Complete Project Documentation
 │
@@ -91,7 +93,7 @@ Fixup/
 │
 ├── backend/
 │   ├── server.js                        # Express REST API Server
-│   ├── server-native.js                 # Zero-dependency native Node.js HTTP server fallback
+│   ├── server-native.js                 # Deprecated launcher alias for the authenticated Express server
 │   ├── config/db.js                     # Persistent JSON database layer
 │   ├── controllers/                     # Service, Provider, Booking & Admin controllers
 │   ├── routes/                          # Express route modules
@@ -106,6 +108,8 @@ Fixup/
 ---
 
 ## 🔑 Initial Demo Credentials
+
+For the complete spreadsheet-friendly list of demo users, see [DEMO_CREDENTIALS.csv](DEMO_CREDENTIALS.csv). These are shared demo passwords, not production credentials.
 
 | Role | Username / Identifier | Password | Access Portal |
 |---|---|---|---|
@@ -125,13 +129,16 @@ Open [index.html](index.html) in a browser or use VS Code Live Server. The brows
 ### 2. Running with Node.js Server
 Open your terminal in `backend/`:
 ```bash
-# Option A: Zero-dependency native server (runs immediately without npm install)
-node server-native.js
-
-# Option B: Express server (after running npm install)
+# Express server (required for shared API-backed bookings)
+npm install
 node server.js
 ```
-The app and REST API will run at `http://localhost:5000` (the booking page is `/frontend/pages/request-service.html`). Use Node.js 18 or later for the native server's hosted-checkout integration. To send real verification emails, configure SMTP values in `.env` (see [.env.example](.env.example)) and run `npm install` in `backend/`. Without SMTP, non-production mode logs and displays a clearly marked demo OTP; production mode refuses to claim an email was sent without SMTP.
+The app and REST API will run at `http://localhost:5000` (the booking page is `/frontend/pages/request-service.html`). Use Node.js 18 or later. `server-native.js` is now only a compatibility launcher for this same authenticated Express app. To send real verification emails, configure SMTP values in `.env` (see [.env.example](.env.example)). Without SMTP, non-production mode logs and displays a clearly marked demo OTP; production mode refuses to claim an email was sent without SMTP.
+
+### 3. Railway deployment
+The root `railway.json` starts the Express server, which serves both the frontend and authenticated API. Keep the service root directory at the repository root. Set `NODE_ENV=production`, `APP_BASE_URL` to the public Railway origin, and a strong stable `SESSION_SECRET`; attach a Railway volume mounted at `/data` with `DATA_DIR=/data`, or JSON-backed bookings are lost when the service restarts. The health check is `/api/health`.
+
+The browser demo can still sign in locally if the API is unavailable, but it clearly reports that cross-device synchronization is off. For cross-device booking dispatch, both customer and provider accounts must sign in while the API is available. Demo credentials are for testing only; do not use them for real users or production access.
 
 Bookings do not require payment upfront. After a provider marks a service complete, customers can open the payment page from My Bookings and continue to the hosted MockGateway checkout. Configure `RAZORPAY_MOCK_BASE_URL`, `RAZORPAY_MOCK_USERNAME`, `RAZORPAY_MOCK_KEY_SECRET`, and `APP_BASE_URL` in the root `.env` file. Credentials stay on the backend; the server verifies the payment-link status and amount before the browser records payment. This is a sandbox simulation: no real money moves. Provider UPI IDs are collected during registration and used for demo payout accounting only.
 

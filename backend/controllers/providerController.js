@@ -28,6 +28,30 @@ exports.getAllProviders = (req, res) => {
   }
 };
 
+exports.getProviderReviews = (req, res) => {
+  if (req.params.id !== req.user.userId) {
+    return res.status(403).json({ success: false, error: 'You can only view your own customer feedback.' });
+  }
+  const reviews = (db.data.reviews || []).filter(review => review.providerId === req.params.id);
+  return res.status(200).json({ success: true, count: reviews.length, data: reviews });
+};
+
+exports.getProviderDashboard = (req, res) => {
+  if (req.params.id !== req.user.userId) {
+    return res.status(403).json({ success: false, error: 'You can only view your own provider dashboard.' });
+  }
+  const provider = db.getProviderById(req.params.id);
+  if (!provider) return res.status(404).json({ success: false, error: 'Provider not found.' });
+  return res.status(200).json({
+    success: true,
+    data: {
+      ...toPublicProfile(provider),
+      earnings: provider.earnings || { total: 0, last7Days: 0, last30Days: 0, last6Months: 0, today: 0 },
+      earningsToday: Number(provider.earningsToday) || 0
+    }
+  });
+};
+
 exports.searchNearbyProviders = (req, res) => {
   const latitude = Number(req.query.latitude);
   const longitude = Number(req.query.longitude);
@@ -87,6 +111,12 @@ exports.updateDutyStatus = (req, res) => {
   try {
     const { id } = req.params;
     const { status } = req.body;
+    if (id !== req.user.userId) {
+      return res.status(403).json({ success: false, error: 'You can only change your own provider status.' });
+    }
+    if (!['online', 'offline'].includes(status)) {
+      return res.status(400).json({ success: false, error: 'Status must be online or offline.' });
+    }
     const updated = db.updateProviderStatus(id, status);
     if (!updated) {
       return res.status(404).json({ success: false, error: 'Provider not found.' });
@@ -99,6 +129,9 @@ exports.updateDutyStatus = (req, res) => {
 
 exports.updateEmergencyAvailability = (req, res) => {
   const { emergencyProvider } = req.body;
+  if (req.params.id !== req.user.userId) {
+    return res.status(403).json({ success: false, error: 'You can only change your own emergency availability.' });
+  }
   if (typeof emergencyProvider !== 'boolean') {
     return res.status(400).json({ success: false, error: 'emergencyProvider must be a boolean.' });
   }

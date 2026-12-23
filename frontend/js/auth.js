@@ -50,7 +50,7 @@
       });
       const result = await response.json();
       if (!response.ok) return { success: false, message: result.error || 'Email verification failed.' };
-      return { success: true, message: result.message };
+      return { success: true, message: result.message, serverVerified: true };
     }
     return window.FixupStore.verifyOtp(email, code);
   }
@@ -414,6 +414,15 @@
 
       if (res.success) {
         if (role === 'customer' && window._pendingCustomer) {
+          if (res.serverVerified) {
+            try {
+              const registered = await window.FixupApi.registerAccount('CUSTOMER', window._pendingCustomer);
+              Object.assign(window._pendingCustomer, registered.profile, { id: registered.user.userId });
+            } catch (error) {
+              window.FixupToast.show('Account could not be created', error.message, 'danger');
+              return;
+            }
+          }
           window._pendingCustomer.isVerified = true;
           window.FixupStore.data.customers.push(window._pendingCustomer);
           window.FixupStore.save();
@@ -424,6 +433,18 @@
             window.location.href = `${prefix}frontend/customer/dashboard.html`;
           }, 1200);
         } else if (role === 'provider' && window._pendingProvider) {
+          if (res.serverVerified) {
+            try {
+              const registered = await window.FixupApi.registerAccount('SERVICE_PROVIDER', window._pendingProvider);
+              Object.assign(window._pendingProvider, registered.profile, {
+                id: registered.user.userId,
+                avatar: window._pendingProvider.avatar
+              });
+            } catch (error) {
+              window.FixupToast.show('Account could not be created', error.message, 'danger');
+              return;
+            }
+          }
           window._pendingProvider.isVerified = true;
           window.FixupStore.data.providers.push(window._pendingProvider);
           window.FixupStore.save();
@@ -468,7 +489,7 @@
       });
     });
 
-    form?.addEventListener('submit', (e) => {
+    form?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const identifier = document.getElementById('loginIdentifier').value.trim().toLowerCase();
       const password = document.getElementById('loginPassword').value;
@@ -483,8 +504,22 @@
           return;
         }
 
+        let serverSession;
+        try {
+          serverSession = await window.FixupApi.login(identifier, password, selectedRole);
+          if (serverSession.available && serverSession.user.userId !== customer.id) {
+            throw new Error('The server account does not match this demo profile.');
+          }
+        } catch (error) {
+          window.FixupToast.show('Sign in failed', error.message, 'danger');
+          return;
+        }
         window.FixupStore.setSession(customer, 'CUSTOMER');
-        window.FixupToast.show(`Welcome back, ${customer.name}!`, 'Signed into Customer Portal.', 'success');
+        window.FixupToast.show(
+          `Welcome back, ${customer.name}!`,
+          serverSession.available ? 'Signed into Customer Portal with cross-device sync.' : 'Signed in locally; cross-device sync is unavailable.',
+          serverSession.available ? 'success' : 'warning'
+        );
         setTimeout(() => {
           window.location.href = `${prefix}frontend/customer/dashboard.html`;
         }, 800);
@@ -499,8 +534,22 @@
           return;
         }
 
+        let serverSession;
+        try {
+          serverSession = await window.FixupApi.login(identifier, password, selectedRole);
+          if (serverSession.available && serverSession.user.userId !== provider.id) {
+            throw new Error('The server account does not match this demo profile.');
+          }
+        } catch (error) {
+          window.FixupToast.show('Sign in failed', error.message, 'danger');
+          return;
+        }
         window.FixupStore.setSession(provider, 'SERVICE_PROVIDER');
-        window.FixupToast.show(`Welcome back, ${provider.name}!`, 'Signed into Service Provider Desk.', 'success');
+        window.FixupToast.show(
+          `Welcome back, ${provider.name}!`,
+          serverSession.available ? 'Signed into Provider Desk with cross-device sync.' : 'Signed in locally; cross-device sync is unavailable.',
+          serverSession.available ? 'success' : 'warning'
+        );
         setTimeout(() => {
           window.location.href = `${prefix}frontend/provider/dashboard.html`;
         }, 800);

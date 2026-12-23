@@ -109,17 +109,22 @@
         button.textContent = 'Opening sandbox checkout…';
 
         try {
-          const response = await fetch('/api/payments/razorpay/create', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
+          const paymentRequest = {
               bookingId: booking.id,
               amount: Number(booking.totalAmount),
               description: `${booking.serviceName} · ${booking.id}`
-            })
-          });
-          const result = await response.json();
-          if (!response.ok) throw new Error(result.error || 'Could not create a sandbox payment link.');
+          };
+          const result = window.FixupApi?.isAuthenticated()
+            ? await window.FixupApi.createPaymentLink(paymentRequest)
+            : await fetch('/api/payments/razorpay/create', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(paymentRequest)
+            }).then(async response => {
+              const body = await response.json();
+              if (!response.ok) throw new Error(body.error || 'Could not create a sandbox payment link.');
+              return body;
+            });
           if (!result.success || !result.shortUrl) throw new Error('The gateway did not return a payment link.');
           window.location.assign(result.shortUrl);
         } catch (error) {
@@ -139,10 +144,14 @@
     payButton.disabled = true;
     payButton.textContent = 'Verifying sandbox payment…';
     try {
-      const query = new URLSearchParams({ bookingId: booking.id, paymentLinkId: returnedPaymentLinkId });
-      const response = await fetch(`/api/payments/razorpay/verify?${query.toString()}`);
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Could not verify the payment.');
+      const result = window.FixupApi?.isAuthenticated()
+        ? await window.FixupApi.verifyPayment(booking.id, returnedPaymentLinkId)
+        : await fetch(`/api/payments/razorpay/verify?${new URLSearchParams({ bookingId: booking.id, paymentLinkId: returnedPaymentLinkId }).toString()}`)
+          .then(async response => {
+            const body = await response.json();
+            if (!response.ok) throw new Error(body.error || 'Could not verify the payment.');
+            return body;
+          });
       if (result.status !== 'paid' || !result.payment) {
         const detail = result.status === 'pending'
           ? 'The gateway has not confirmed capture. Payment has not been recorded.'

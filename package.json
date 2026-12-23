@@ -1,0 +1,13 @@
+{
+  "name": "fixup-home-services",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "npm --prefix backend ci --omit=dev",
+    "start": "npm --prefix backend start",
+    "test": "node --test backend/test/*.test.js frontend/test/*.test.js"
+  }
+}

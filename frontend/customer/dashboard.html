@@ -142,6 +142,7 @@
 
   <script src="../js/theme.js"></script>
   <script src="../js/store.js"></script>
+  <script src="../js/api.js"></script>
   <script src="../js/app.js"></script>
   <script src="../js/customer.js"></script>
   <script>
@@ -173,12 +174,28 @@
       _cancelBookingId = null;
     }
 
-    function confirmCancellation() {
+    async function confirmCancellation() {
       const reason = document.getElementById('cancelReason').value;
       if (!reason) { window.FixupToast && window.FixupToast.show('Required', 'Please select a cancellation reason.', 'warning'); return; }
       const comments = document.getElementById('cancelComments').value;
       
-      const result = window.FixupStore.cancelBooking(_cancelBookingId, { reason, comments, cancelledBy: 'CUSTOMER' });
+      let result;
+      if (window.FixupApi?.isAuthenticated()) {
+        try {
+          const booking = await window.FixupApi.cancelBooking(_cancelBookingId, reason, comments);
+          window.FixupStore.mergeRemoteBookings([booking]);
+          result = {
+            success: true,
+            booking,
+            feeCalc: { refund: booking.cancellationDetails?.refundAmount || 0 }
+          };
+        } catch (error) {
+          window.FixupToast && window.FixupToast.show('Cannot Cancel', error.message, 'danger');
+          return;
+        }
+      } else {
+        result = window.FixupStore.cancelBooking(_cancelBookingId, { reason, comments, cancelledBy: 'CUSTOMER' });
+      }
       if (result.success) {
         closeCancelModal();
         window.FixupToast && window.FixupToast.show('Booking Cancelled', `Refund of ₹${result.feeCalc.refund} will be processed within 5–7 business days.`, 'info', 5000);

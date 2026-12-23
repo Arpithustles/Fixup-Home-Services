@@ -132,14 +132,17 @@ exports.createRazorpayPayment = async (req, res) => {
   const booking = db.getBookingById(bookingId);
   const amountPaise = Math.round(amount * 100);
 
+  if (!booking || booking.customerId !== req.user.userId) {
+    return res.status(404).json({ success: false, error: 'Completed booking not found for this customer.' });
+  }
   if (!BOOKING_ID_PATTERN.test(bookingId) || !Number.isFinite(amount) || amount <= 0 ||
       !Number.isSafeInteger(amountPaise) || Math.abs(amount * 100 - amountPaise) > 1e-7) {
     return res.status(400).json({ success: false, error: 'A valid booking ID and positive INR amount are required.' });
   }
-  if (booking && (booking.status !== 'completed' || Number(booking.totalAmount) !== amount)) {
+  if (booking.status !== 'completed' || Number(booking.totalAmount) !== amount) {
     return res.status(409).json({ success: false, error: 'Payment is available only for the completed booking amount.' });
   }
-  if (booking && ['paid', 'demo_paid'].includes(booking.paymentStatus)) {
+  if (['paid', 'demo_paid'].includes(booking.paymentStatus)) {
     return res.status(409).json({ success: false, error: 'This booking has already been paid.' });
   }
 
@@ -178,6 +181,10 @@ exports.verifyRazorpayPayment = async (req, res) => {
   const paymentLinkId = String(req.query.paymentLinkId || '');
   if (!BOOKING_ID_PATTERN.test(bookingId) || !paymentLinkId) {
     return res.status(400).json({ success: false, error: 'A booking ID and payment link ID are required.' });
+  }
+  const booking = db.getBookingById(bookingId);
+  if (!booking || booking.customerId !== req.user.userId) {
+    return res.status(404).json({ success: false, error: 'Booking not found for this customer.' });
   }
 
   try {
