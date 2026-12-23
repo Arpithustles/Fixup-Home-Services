@@ -60,42 +60,50 @@
     categorySelect?.addEventListener('change', populateIssueTypes);
     populateIssueTypes();
 
-    function showLocationMap() {
+    function initializeLocationMap() {
       if (!locationMapElement) return;
-      locationMapElement.style.display = 'block';
       if (!window.L) {
         locationMapElement.style.display = 'none';
-        locationMapPlaceholder.textContent = 'Map could not be loaded. Your detected coordinates are still available.';
+        locationMapPlaceholder.textContent = 'Map could not be loaded. Your detected coordinates will still be available.';
         locationMapPlaceholder.style.display = 'grid';
-        window.FixupToast.show('Map unavailable', 'Your location was captured, but the map could not be loaded.', 'warning');
         return;
       }
-      const point = [searchPoint.latitude, searchPoint.longitude];
-      locationMapElement.textContent = '';
+      locationMapElement.style.display = 'block';
       locationMapPlaceholder.style.display = 'none';
       if (!locationMap) {
-        locationMap = window.L.map(locationMapElement).setView(point, 15);
+        locationMap = window.L.map(locationMapElement).setView([22.9734, 78.6569], 4);
         window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
           maxZoom: 19,
           attribution: '&copy; OpenStreetMap contributors'
         }).addTo(locationMap);
+      }
+      setTimeout(() => locationMap.invalidateSize(), 0);
+    }
+
+    function showLocationMap() {
+      if (!locationMapElement) return;
+      if (!window.L) {
+        initializeLocationMap();
+        window.FixupToast.show('Map unavailable', 'Your location was captured, but the map could not be loaded.', 'warning');
+        return;
+      }
+      initializeLocationMap();
+      const point = [searchPoint.latitude, searchPoint.longitude];
+      locationMap.setView(point, 15);
+      if (!locationMarker) {
         locationMarker = window.L.marker(point).addTo(locationMap).bindPopup('Your emergency location').openPopup();
       } else {
-        locationMap.setView(point, 15);
         locationMarker.setLatLng(point);
       }
       setTimeout(() => locationMap.invalidateSize(), 0);
     }
 
+    initializeLocationMap();
+
     locationButton?.addEventListener('click', () => {
       searchPoint = null;
       locationStatus.textContent = 'Getting your location...';
       locationButton.innerHTML = '<i class="fa-solid fa-location-crosshairs"></i> Use my location';
-      if (locationMapElement) locationMapElement.style.display = 'none';
-      if (locationMapPlaceholder) {
-        locationMapPlaceholder.style.display = 'grid';
-        locationMapPlaceholder.innerHTML = '<span><i class="fa-solid fa-map-location-dot"></i><br>Map preview appears after you detect your location.</span>';
-      }
       if (!navigator.geolocation) {
         locationStatus.textContent = 'Location access is unavailable in this browser.';
         window.FixupToast.show('Location unavailable', 'This browser does not support location access.', 'warning');
