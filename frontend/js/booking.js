@@ -27,30 +27,51 @@
 
   function initEmergencyBooking() {
     const categorySelect = document.getElementById('bookCategory');
+    const issueTypeSelect = document.getElementById('bookIssueType');
     const form = document.getElementById('serviceBookingForm');
     const locationButton = document.getElementById('useMyLocation');
     const locationStatus = document.getElementById('locationStatus');
     let searchPoint = null;
+    const issueTypesByCategory = {
+      Plumbing: ['Pipe burst or major leak', 'Blocked drain', 'Others'],
+      Electrical: ['Power outage', 'Short circuit or sparking', 'Others'],
+      Carpentry: ['Broken door or lock', 'Furniture damage', 'Others'],
+      'AC Repair': ['AC not cooling', 'Water leak', 'Others'],
+      Cleaning: ['Flood or urgent cleanup', 'Others'],
+      Painting: ['Water damage', 'Urgent wall repair', 'Others']
+    };
 
     const serviceId = new URLSearchParams(window.location.search).get('serviceId');
     const requestedService = serviceId && window.FixupStore.getServiceById(serviceId);
     if (requestedService && categorySelect) categorySelect.value = requestedService.category;
 
+    function populateIssueTypes() {
+      const options = issueTypesByCategory[categorySelect.value] || [];
+      issueTypeSelect.innerHTML = '<option value="">No specific issue</option>' +
+        options.map(issue => `<option value="${escapeHtml(issue)}">${escapeHtml(issue)}</option>`).join('');
+    }
+
+    categorySelect?.addEventListener('change', populateIssueTypes);
+    populateIssueTypes();
+
     locationButton?.addEventListener('click', () => {
+      searchPoint = null;
+      locationStatus.textContent = 'Getting your location...';
+      locationButton.innerHTML = '<i class="fa-solid fa-location-crosshairs"></i> Use my location';
       if (!navigator.geolocation) {
+        locationStatus.textContent = 'Location access is unavailable in this browser.';
         window.FixupToast.show('Location unavailable', 'This browser does not support location access.', 'warning');
         return;
       }
 
       locationButton.disabled = true;
-      locationStatus.textContent = 'Getting your location…';
       navigator.geolocation.getCurrentPosition(
         position => {
           searchPoint = {
             latitude: position.coords.latitude,
             longitude: position.coords.longitude
           };
-          locationStatus.textContent = 'Location ready. Confirm to send your priority request.';
+          locationStatus.textContent = `Location detected: ${searchPoint.latitude.toFixed(5)}, ${searchPoint.longitude.toFixed(5)}.`;
           locationButton.innerHTML = '<i class="fa-solid fa-location-dot"></i> Location ready';
           locationButton.disabled = false;
         },
@@ -81,6 +102,7 @@
       }
 
       const category = categorySelect.value;
+      const issueType = issueTypeSelect.value;
       const service = window.FixupStore.getServices().find(item =>
         item.category.toLowerCase() === category.toLowerCase() && !item.subcategory
       ) || window.FixupStore.getServices().find(item =>
@@ -120,7 +142,7 @@
         customerPhone: session.phone || '',
         customerAddress: `Current location (${searchPoint.latitude.toFixed(5)}, ${searchPoint.longitude.toFixed(5)})`,
         serviceId: service.id,
-        serviceName: `${category} Emergency Support`,
+        serviceName: `${category} Emergency Support${issueType ? ` - ${issueType}` : ''}`,
         category,
         problemDescription: '',
         date: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`,
@@ -139,14 +161,14 @@
       });
 
       window.FixupToast.show(
-        'Priority request sent',
-        `Request ${booking.id} has been sent to ${nearbyProviders.length} nearby, emergency-ready ${category} professional${nearbyProviders.length === 1 ? '' : 's'}.`,
+        'Emergency booking request booked!',
+        `Request ${booking.id} is booked and has been sent to ${nearbyProviders.length} nearby, emergency-ready ${category} professional${nearbyProviders.length === 1 ? '' : 's'}.`,
         'success',
         6000
       );
       setTimeout(() => {
         window.location.href = `${prefix}frontend/customer/dashboard.html`;
-      }, 1500);
+      }, 5500);
     });
   }
 
