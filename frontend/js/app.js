@@ -263,6 +263,19 @@
       });
     }
 
+    const mobileLogoutBtn = document.getElementById('mobileLogoutBtn');
+    if (mobileLogoutBtn) {
+      mobileLogoutBtn.addEventListener('click', (event) => {
+        event.preventDefault();
+        window.FixupStore.clearSession();
+        window.FixupApi?.clearToken();
+        window.FixupToast.show('Logged Out', 'You have been safely signed out.', 'info');
+        setTimeout(() => {
+          window.location.href = `${prefix}index.html`;
+        }, 600);
+      });
+    }
+
     // Mobile drawer toggle
     const mobBtn = document.getElementById('mobileMenuBtn');
     const drawer = document.getElementById('mobileDrawer');
@@ -350,6 +363,14 @@
         </div>
       </footer>
     `;
+
+    footerMount.querySelectorAll('a[href="javascript:void(0)"]').forEach(link => {
+      link.addEventListener('click', event => {
+        event.preventDefault();
+        const label = link.textContent.trim() || 'Social link';
+        window.FixupToast.show('Information', `${label} is not configured in this demo.`, 'info');
+      });
+    });
   }
 
   document.addEventListener('DOMContentLoaded', () => {

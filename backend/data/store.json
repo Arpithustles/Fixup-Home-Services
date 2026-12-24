@@ -90,18 +90,18 @@
       "longitude": 77.3645,
       "experienceYears": 8,
       "rating": 4.94,
-      "completedJobs": 412,
+      "completedJobs": 413,
       "status": "online",
       "kycStatus": "verified",
       "emergencyProvider": true,
       "earnings": {
-        "total": 184500,
-        "last7Days": 8650,
-        "last30Days": 34200,
-        "last6Months": 172000,
-        "today": 1850
+        "total": 185263,
+        "last7Days": 9413,
+        "last30Days": 34963,
+        "last6Months": 172763,
+        "today": 2613
       },
-      "earningsToday": 1850,
+      "earningsToday": 2613,
       "location": "Sector 62, Noida / Delhi NCR"
     },
     {
@@ -355,7 +355,7 @@
       "category": "Electrical",
       "date": "2026-11-19",
       "timeSlot": "10:00 AM - 12:00 PM",
-      "status": "in_progress",
+      "status": "completed",
       "providerId": "pro-101",
       "providerName": "Rajesh Sharma",
       "isEmergency": true,
@@ -363,7 +363,28 @@
       "providerPhone": "+91 98765 43210",
       "providerEmail": "rajesh.sharma@fixup.in",
       "providerLatitude": 28.6139,
-      "providerLongitude": 77.3645
+      "providerLongitude": 77.3645,
+      "quotedAmount": 898,
+      "invoice": {
+        "currency": "INR",
+        "items": [
+          {
+            "id": "service",
+            "description": "Electrical Repairs & Wiring",
+            "amount": 898
+          }
+        ],
+        "subtotal": 898,
+        "total": 898,
+        "generatedAt": "2026-12-24T04:53:24.722Z",
+        "generatedByProviderId": "pro-101"
+      },
+      "statusStep": 5,
+      "completedAt": "2026-12-24T04:53:24.722Z",
+      "paymentStatus": "paid",
+      "paymentMethod": "demo_qr",
+      "paymentReference": "demo_cbb629dd2fc4f60b5667e8fe",
+      "paidAt": "2026-12-24T04:54:58.274Z"
     },
     {
       "id": "FX-8942",
@@ -472,5 +493,18 @@
       "content": "The cabinet hinges were repaired neatly, and the work area was left clean."
     }
   ],
-  "paymentIntents": []
+  "paymentIntents": [
+    {
+      "id": "demo_cbb629dd2fc4f60b5667e8fe",
+      "gateway": "demo_qr",
+      "bookingId": "FX-8941",
+      "amount": 898,
+      "amountPaise": 89800,
+      "status": "paid",
+      "createdAt": "2026-12-24T04:54:46.135Z",
+      "paymentReference": "demo_cbb629dd2fc4f60b5667e8fe",
+      "paidAt": "2026-12-24T04:54:58.277Z",
+      "updatedAt": "2026-12-24T04:54:58.277Z"
+    }
+  ]
 }
